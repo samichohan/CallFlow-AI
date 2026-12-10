@@ -35,21 +35,23 @@ export default function KnowledgePage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeBase | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchKnowledge = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
       if (categoryFilter && categoryFilter !== "all") params.append("category", categoryFilter);
 
       const res = await fetch(`/api/knowledge?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setItems(data);
-      }
-    } catch (e) {
+      if (!res.ok) throw new Error("Failed to load knowledge base");
+      const data = await res.json();
+      setItems(data);
+    } catch (e: any) {
       console.error("Failed to fetch knowledge base:", e);
+      setFetchError(e.message || "Failed to load knowledge base");
     } finally {
       setLoading(false);
     }
@@ -175,6 +177,14 @@ export default function KnowledgePage() {
           </Button>
         </div>
 
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+        )}
+
         {/* Knowledge Articles Grid */}
         {loading ? (
           <div className="flex h-48 items-center justify-center">
@@ -193,9 +203,21 @@ export default function KnowledgePage() {
                 <CardContent className="p-5 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <Badge variant="outline" className="capitalize text-[10px] mb-1">
-                        {item.category}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Badge variant="outline" className="capitalize text-[10px]">
+                          {item.category}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] ${
+                            item.isActive
+                              ? "bg-green-500/15 text-green-400 border-green-500/30"
+                              : "bg-gray-500/15 text-gray-400 border-gray-500/30"
+                          }`}
+                        >
+                          {item.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
                       <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
                     </div>
 
@@ -308,6 +330,19 @@ export default function KnowledgePage() {
                 value={formData.tags}
                 onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                 className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-border/50 bg-secondary/20 px-3 py-2">
+              <Label className="text-xs cursor-pointer" htmlFor="kb-active">
+                Active (visible to AI Agent)
+              </Label>
+              <input
+                id="kb-active"
+                type="checkbox"
+                checked={formData.isActive}
+                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                className="h-4 w-4 accent-primary cursor-pointer"
               />
             </div>
 

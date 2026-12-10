@@ -1,16 +1,30 @@
 // app/api/orders/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdmin } from "@/lib/auth";
+import { resolveTenantContext } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const { searchParams } = new URL(req.url);
     const search    = searchParams.get("search") || "";
     const status    = searchParams.get("status") || "";
     const payment   = searchParams.get("payment") || "";
     const customerId = searchParams.get("customerId") || "";
 
-    const where: any = {};
+    const where: any = {
+      organizationId: tenantContext.organizationId,
+    };
     if (status    && status !== "all")  where.status = status;
     if (payment   && payment !== "all") where.paymentStatus = payment;
     if (customerId) where.customerId = customerId;
@@ -42,6 +56,16 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const body = await req.json();
     const {
       customerId, productName, quantity = 1, unitPrice,
@@ -52,11 +76,19 @@ export async function POST(req: NextRequest) {
     if (!productName)  return NextResponse.json({ error: "Product name is required" }, { status: 400 });
     if (!unitPrice)    return NextResponse.json({ error: "Unit price is required" }, { status: 400 });
 
-    const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+    const customer = await prisma.customer.findUnique({ where: { id: customerId, organizationId: tenantContext.organizationId } });
     if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
-    const count = await prisma.order.count();
-    const orderNumber = `ORD-${(2000 + count + 1).toString().padStart(4, "0")}`;
+    const lastOrder = await prisma.order.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: { orderNumber: true },
+    });
+    let nextNum = 2001;
+    if (lastOrder?.orderNumber) {
+      const match = lastOrder.orderNumber.match(/(\d+)$/);
+      if (match) nextNum = Math.max(2001, parseInt(match[1], 10) + 1);
+    }
+    const orderNumber = `ORD-${nextNum.toString().padStart(4, "0")}`;
     const totalAmount = parseFloat(unitPrice) * parseInt(quantity);
 
     const order = await prisma.order.create({
@@ -70,6 +102,7 @@ export async function POST(req: NextRequest) {
         deliveryMethod,
         deliveryAddress: deliveryAddress || null,
         notes: notes || null,
+        organizationId: tenantContext.organizationId,
         items: {
           create: [{
             productName,

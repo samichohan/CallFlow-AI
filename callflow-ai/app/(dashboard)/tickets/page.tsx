@@ -42,9 +42,11 @@ export default function TicketsPage() {
 
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<SupportTicket | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchTickets = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
@@ -52,12 +54,12 @@ export default function TicketsPage() {
       if (priorityFilter && priorityFilter !== "all") params.append("priority", priorityFilter);
 
       const res = await fetch(`/api/tickets?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTickets(data);
-      }
-    } catch (e) {
+      if (!res.ok) throw new Error("Failed to load support tickets");
+      const data = await res.json();
+      setTickets(data);
+    } catch (e: any) {
       console.error("Failed to fetch tickets:", e);
+      setFetchError(e.message || "Failed to load support tickets");
     } finally {
       setLoading(false);
     }
@@ -202,6 +204,14 @@ export default function TicketsPage() {
             Create Ticket
           </Button>
         </div>
+
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+        )}
 
         {/* Tickets Table */}
         <Card className="border-border/60 bg-card">

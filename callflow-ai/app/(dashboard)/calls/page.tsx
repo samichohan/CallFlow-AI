@@ -7,11 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  PhoneCall, Search, PhoneIncoming, PhoneOutgoing, Sparkles, Clock, FileText, Play, RefreshCw, Eye
+  PhoneCall, Search, PhoneIncoming, PhoneOutgoing, Sparkles, Clock, FileText, Play, RefreshCw, Eye, Trash2, AlertCircle
 } from "lucide-react";
 import { formatCallDuration, statusColor } from "@/lib/utils";
 import { Call } from "@/types";
@@ -24,9 +24,12 @@ export default function CallsPage() {
   const [typeFilter, setTypeFilter] = useState("all");
 
   const [selectedCall, setSelectedCall] = useState<Call | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Call | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchCalls = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
@@ -34,14 +37,25 @@ export default function CallsPage() {
       if (typeFilter && typeFilter !== "all") params.append("callType", typeFilter);
 
       const res = await fetch(`/api/calls?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCalls(data);
-      }
-    } catch (e) {
+      if (!res.ok) throw new Error("Failed to load call history");
+      const data = await res.json();
+      setCalls(data);
+    } catch (e: any) {
       console.error("Failed to fetch calls:", e);
+      setFetchError(e.message || "Failed to load call history");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await fetch(`/api/calls/${deleteTarget.id}`, { method: "DELETE" });
+      setDeleteTarget(null);
+      fetchCalls();
+    } catch (err) {
+      console.error("Delete call error:", err);
     }
   };
 
@@ -106,6 +120,14 @@ export default function CallsPage() {
             Refresh
           </Button>
         </div>
+
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+        )}
 
         {/* Calls Table */}
         <Card className="border-border/60 bg-card">
@@ -176,15 +198,26 @@ export default function CallsPage() {
                           {new Date(call.createdAt).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                            onClick={() => setSelectedCall(call)}
-                            title="Inspect Call"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => setSelectedCall(call)}
+                              title="Inspect Call"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => setDeleteTarget(call)}
+                              title="Delete Call"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -270,6 +303,26 @@ export default function CallsPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={() => setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirm Delete Call</DialogTitle>
+            <DialogDescription className="text-xs">
+              Are you sure you want to delete this call record ({deleteTarget?.customer?.fullName || deleteTarget?.phoneNumber || "Guest"})?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleDelete}>
+              Confirm Delete
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

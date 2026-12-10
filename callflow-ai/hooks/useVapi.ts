@@ -349,7 +349,7 @@ export function useVapi() {
         if (!vapiRef.current) {
           const VapiModule = await import("@vapi-ai/web");
           const VapiConstructor = (VapiModule as any).default || VapiModule;
-          vapiRef.current = new VapiConstructor(publicKey);
+          vapiRef.current = new VapiConstructor(activeKey);
         }
 
         const overrides: any = {};
@@ -368,7 +368,7 @@ export function useVapi() {
         setErrorMessage(err.message || "Failed to start call with Vapi Assistant.");
       }
     },
-    [assistantId]
+    [assistantId, publicKey]
   );
 
   // 4. End Call method

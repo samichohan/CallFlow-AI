@@ -83,7 +83,7 @@ async function runTests() {
 
     // Verify order was genuinely saved in DB
     const savedOrder = await prisma.order.findUnique({
-      where: { orderNumber: newOrderRes.order_number },
+      where: { organizationId_orderNumber: { organizationId: "org_default_001", orderNumber: newOrderRes.order_number } },
       include: { items: true },
     });
     assert(Boolean(savedOrder), "Order genuinely exists in Prisma database");

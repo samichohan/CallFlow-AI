@@ -44,7 +44,7 @@ async function runTests() {
 
   // Verify in Prisma database directly
   const dbCustomer = await prisma.customer.findUnique({
-    where: { phone: testPhone },
+    where: { organizationId_phone: { organizationId: "org_default_001", phone: testPhone } },
   });
   if (!dbCustomer || dbCustomer.fullName !== "Sami") {
     throw new Error("TEST 1 VERIFICATION FAILED: Record not found in Prisma database.");

@@ -1,16 +1,30 @@
 // app/api/tickets/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdmin } from "@/lib/auth";
+import { resolveTenantContext } from "@/lib/tenant";
 
 export async function GET(req: NextRequest) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search") || "";
     const status = searchParams.get("status") || "";
     const priority = searchParams.get("priority") || "";
     const category = searchParams.get("category") || "";
 
-    const where: any = {};
+    const where: any = {
+      organizationId: tenantContext.organizationId,
+    };
 
     if (status && status !== "all") where.status = status;
     if (priority && priority !== "all") where.priority = priority;
@@ -38,6 +52,16 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const body = await req.json();
     const { customerId, subject, description, priority = "medium", status = "open", category = "general" } = body;
 
@@ -53,6 +77,7 @@ export async function POST(req: NextRequest) {
         priority,
         status,
         category,
+        organizationId: tenantContext.organizationId,
       },
       include: { customer: true },
     });
@@ -62,4 +87,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Failed to create ticket" }, { status: 500 });
   }
 }
-

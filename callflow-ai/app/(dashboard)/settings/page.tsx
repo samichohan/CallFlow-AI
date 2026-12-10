@@ -19,6 +19,13 @@ export default function SettingsPage() {
   const [config, setConfig] = useState<any>(null);
   const [assistant, setAssistant] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [webhookEndpoint, setWebhookEndpoint] = useState("http://localhost:3000/api/webhooks/vapi");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setWebhookEndpoint(`${window.location.origin}/api/webhooks/vapi`);
+    }
+  }, []);
 
   const fetchStatus = async () => {
     setLoading(true);
@@ -43,10 +50,6 @@ export default function SettingsPage() {
   useEffect(() => {
     fetchStatus();
   }, []);
-
-  const webhookEndpoint = typeof window !== "undefined"
-    ? `${window.location.origin}/api/webhooks/vapi`
-    : "http://localhost:3000/api/webhooks/vapi";
 
   const handleCopyWebhook = () => {
     navigator.clipboard.writeText(webhookEndpoint);
@@ -96,14 +99,14 @@ export default function SettingsPage() {
     {
       name: "GROQ_API_KEY",
       desc: "Groq LLM provider engine token for ultra-low latency voice responses",
-      status: "Integrated with Vapi (Groq Engine)",
-      isConfigured: true,
+      status: config?.hasGroqKey ? "Configured on Backend" : "Missing in .env",
+      isConfigured: Boolean(config?.hasGroqKey),
     },
     {
       name: "DATABASE_URL",
       desc: "SQLite database (file:./dev.db) ready for PostgreSQL switch",
-      status: "Configured (SQLite)",
-      isConfigured: true,
+      status: config?.hasDatabaseUrl ? "Configured (SQLite)" : "Missing in .env",
+      isConfigured: Boolean(config?.hasDatabaseUrl),
     },
   ];
 

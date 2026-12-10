@@ -11,6 +11,8 @@ import { RefreshCw } from "lucide-react";
 
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#f43f5e", "#8b5cf6"];
 
+export const dynamic = "force-dynamic";
+
 export default function AnalyticsPage() {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(true);

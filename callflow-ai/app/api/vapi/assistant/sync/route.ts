@@ -1,24 +1,30 @@
 // app/api/vapi/assistant/sync/route.ts
 // Secure backend route to synchronize Vapi Assistant prompt, tools, and webhook URL.
 
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { ASSISTANT_SYSTEM_PROMPT, CRM_TOOLS } from "@/lib/vapi";
+import { VoiceProviderDB } from "@/lib/voice-providers/db";
 
 export async function POST(req: NextRequest) {
-  const privateKey = process.env.VAPI_PRIVATE_API_KEY;
-  const assistantId = process.env.VAPI_ASSISTANT_ID || process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
+  const creds = await VoiceProviderDB.getActiveVapiCredentials();
+  const privateKey = creds.privateKey;
+  const assistantId = creds.assistantId;
 
   if (!privateKey || !assistantId) {
     return NextResponse.json(
-      { error: "VAPI_PRIVATE_API_KEY or VAPI_ASSISTANT_ID missing." },
+      { error: "Vapi Private Key or Assistant ID missing in Admin Panel / .env." },
       { status: 400 }
     );
   }
 
   try {
     const body = await req.json().catch(() => ({}));
-    const isClientTools = body.clientTools ?? (!body.serverUrl && !process.env.VAPI_WEBHOOK_URL);
-    const serverUrl = isClientTools ? null : (body.serverUrl || process.env.VAPI_WEBHOOK_URL || null);
+    const rawUrl = body.serverUrl || creds.webhookUrl || "";
+    const isLocalhost = !rawUrl || rawUrl.includes("localhost") || rawUrl.includes("127.0.0.1");
+    const isClientTools = body.clientTools ?? isLocalhost;
+    const serverUrl = isClientTools ? null : rawUrl;
 
     const toolsConfigured = CRM_TOOLS.map((tool) => {
       if (serverUrl) {
@@ -27,20 +33,31 @@ export async function POST(req: NextRequest) {
       return tool;
     });
 
-    const updatePayload = {
-      serverUrl,
+    const updatePayload: Record<string, any> = {
+      firstMessage:
+        creds.firstMessage ||
+        "Hello! Thank you for calling CallFlow Support. My name is Alex, your AI assistant. How may I help you today?",
+      transcriber: {
+        provider: "deepgram",
+        model: "nova-2",
+        language: "en-US",
+      },
       model: {
         provider: "groq",
-        model: "openai/gpt-oss-20b",
+        model: creds.groqModel,
         messages: [
           {
             role: "system",
-            content: ASSISTANT_SYSTEM_PROMPT,
+            content: creds.systemPrompt || ASSISTANT_SYSTEM_PROMPT,
           },
         ],
         tools: toolsConfigured,
       },
     };
+
+    if (serverUrl) {
+      updatePayload.serverUrl = serverUrl;
+    }
 
     const res = await fetch(`https://api.vapi.ai/assistant/${assistantId}`, {
       method: "PATCH",

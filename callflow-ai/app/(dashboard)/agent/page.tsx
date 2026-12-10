@@ -24,6 +24,7 @@ export default function AgentPage() {
     volumeLevel,
     duration,
     messages,
+    activeCallId,
     assistantId,
     errorMessage,
     startCall,
@@ -127,6 +128,7 @@ export default function AgentPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          vapiCallId: activeCallId || undefined,
           customerId: selectedCustomerId !== "custom" ? selectedCustomerId : undefined,
           phoneNumber: customerPhone || null,
           callType: "demo",

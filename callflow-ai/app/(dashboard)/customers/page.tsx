@@ -42,21 +42,23 @@ export default function CustomersPage() {
 
   // Delete Confirmation
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchCustomers = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
       if (statusFilter && statusFilter !== "all") params.append("status", statusFilter);
 
       const res = await fetch(`/api/customers?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCustomers(data);
-      }
-    } catch (e) {
+      if (!res.ok) throw new Error("Failed to load customers");
+      const data = await res.json();
+      setCustomers(data);
+    } catch (e: any) {
       console.error("Fetch customers failed:", e);
+      setFetchError(e.message || "Failed to load customers");
     } finally {
       setLoading(false);
     }
@@ -183,6 +185,14 @@ export default function CustomersPage() {
             Add Customer
           </Button>
         </div>
+
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+        )}
 
         {/* Customer Table */}
         <Card className="border-border/60 bg-card">
@@ -367,7 +377,7 @@ export default function CustomersPage() {
             <DialogTitle>Confirm Delete Customer</DialogTitle>
             <DialogDescription className="text-xs">
               Are you sure you want to delete <strong>{deleteTarget?.fullName}</strong>?
-              This will also unassign associated calls and support tickets.
+              This will permanently delete all associated orders, calls, and support tickets.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

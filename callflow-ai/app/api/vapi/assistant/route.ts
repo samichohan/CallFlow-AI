@@ -2,22 +2,26 @@
 // Secure backend integration with Vapi REST API using VAPI_PRIVATE_API_KEY.
 // Never exposes private credentials to frontend code.
 
-import { NextRequest, NextResponse } from "next/server";
+export const dynamic = "force-dynamic";
+
+import { NextResponse } from "next/server";
+import { VoiceProviderDB } from "@/lib/voice-providers/db";
 
 export async function GET() {
-  const privateKey = process.env.VAPI_PRIVATE_API_KEY;
-  const assistantId = process.env.VAPI_ASSISTANT_ID || process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
+  const creds = await VoiceProviderDB.getActiveVapiCredentials();
+  const privateKey = creds.privateKey;
+  const assistantId = creds.assistantId;
 
   if (!privateKey) {
     return NextResponse.json(
-      { error: "VAPI_PRIVATE_API_KEY is not configured in backend environment." },
+      { error: "Vapi Private Key is not configured in Admin Panel or .env." },
       { status: 400 }
     );
   }
 
   if (!assistantId) {
     return NextResponse.json(
-      { error: "VAPI_ASSISTANT_ID is not configured." },
+      { error: "Vapi Assistant ID is not configured in Admin Panel or .env." },
       { status: 400 }
     );
   }

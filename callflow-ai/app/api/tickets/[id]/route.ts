@@ -1,14 +1,26 @@
 // app/api/tickets/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdmin } from "@/lib/auth";
+import { resolveTenantContext } from "@/lib/tenant";
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const ticket = await prisma.supportTicket.findUnique({
-      where: { id: params.id },
+      where: { id: params.id, organizationId: tenantContext.organizationId },
       include: { customer: true },
     });
 
@@ -27,11 +39,21 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     const body = await req.json();
     const { subject, description, priority, status, category, customerId } = body;
 
     const updated = await prisma.supportTicket.update({
-      where: { id: params.id },
+      where: { id: params.id, organizationId: tenantContext.organizationId },
       data: {
         ...(subject && { subject }),
         ...(description && { description }),
@@ -53,12 +75,21 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
     await prisma.supportTicket.delete({
-      where: { id: params.id },
+      where: { id: params.id, organizationId: tenantContext.organizationId },
     });
     return NextResponse.json({ message: "Ticket deleted successfully" });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "Failed to delete ticket" }, { status: 500 });
   }
 }
-

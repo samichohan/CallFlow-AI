@@ -14,30 +14,30 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ShoppingCart, Search, RefreshCw, Eye, Edit2, Package,
-  Truck, CheckCircle, XCircle, Clock, AlertCircle,
+  Truck, CheckCircle, XCircle, Clock, AlertCircle, Plus, Trash2,
 } from "lucide-react";
-import { Order } from "@/types";
+import { Order, Customer } from "@/types";
 
 function statusColor(status: string): string {
   switch (status.toLowerCase()) {
-    case "delivered":  return "text-green-600 border-green-200 bg-green-50";
-    case "shipped":    return "text-blue-600 border-blue-200 bg-blue-50";
-    case "processing": return "text-indigo-600 border-indigo-200 bg-indigo-50";
-    case "confirmed":  return "text-purple-600 border-purple-200 bg-purple-50";
-    case "pending":    return "text-yellow-600 border-yellow-200 bg-yellow-50";
-    case "cancelled":  return "text-red-600 border-red-200 bg-red-50";
-    case "returned":   return "text-orange-600 border-orange-200 bg-orange-50";
-    default:           return "text-gray-600 border-gray-200 bg-gray-50";
+    case "delivered":  return "bg-green-500/15 text-green-400 border-green-500/30";
+    case "shipped":    return "bg-blue-500/15 text-blue-400 border-blue-500/30";
+    case "processing": return "bg-indigo-500/15 text-indigo-400 border-indigo-500/30";
+    case "confirmed":  return "bg-purple-500/15 text-purple-400 border-purple-500/30";
+    case "pending":    return "bg-yellow-500/15 text-yellow-400 border-yellow-500/30";
+    case "cancelled":  return "bg-red-500/15 text-red-400 border-red-500/30";
+    case "returned":   return "bg-orange-500/15 text-orange-400 border-orange-500/30";
+    default:           return "bg-gray-500/15 text-gray-400 border-gray-500/30";
   }
 }
 
 function paymentColor(status: string): string {
   switch (status.toLowerCase()) {
-    case "paid":     return "text-green-600 border-green-200 bg-green-50";
-    case "unpaid":   return "text-red-600 border-red-200 bg-red-50";
-    case "refunded": return "text-orange-600 border-orange-200 bg-orange-50";
-    case "partial":  return "text-yellow-600 border-yellow-200 bg-yellow-50";
-    default:         return "text-gray-600 border-gray-200 bg-gray-50";
+    case "paid":     return "bg-green-500/15 text-green-400 border-green-500/30";
+    case "unpaid":   return "bg-red-500/15 text-red-400 border-red-500/30";
+    case "refunded": return "bg-orange-500/15 text-orange-400 border-orange-500/30";
+    case "partial":  return "bg-yellow-500/15 text-yellow-400 border-yellow-500/30";
+    default:         return "bg-gray-500/15 text-gray-400 border-gray-500/30";
   }
 }
 
@@ -56,7 +56,9 @@ const PAYMENT_STATUSES = ["all", "unpaid", "paid", "refunded", "partial"];
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
@@ -66,23 +68,94 @@ export default function OrdersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
 
+  // Create Order Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    customerId: "",
+    productName: "",
+    quantity: "1",
+    unitPrice: "",
+    deliveryMethod: "standard",
+    deliveryAddress: "",
+  });
+  const [createError, setCreateError] = useState("");
+
+  // Delete Order Modal
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+
   const fetchOrders = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
       if (statusFilter !== "all") params.append("status", statusFilter);
       if (paymentFilter !== "all") params.append("payment", paymentFilter);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (res.ok) setOrders(await res.json());
-    } catch (e) {
+      if (!res.ok) throw new Error("Failed to load orders");
+      setOrders(await res.json());
+    } catch (e: any) {
       console.error("Fetch orders error:", e);
+      setFetchError(e.message || "Failed to load orders");
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    fetch("/api/customers")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCustomers(data);
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => { fetchOrders(); }, [search, statusFilter, paymentFilter]);
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError("");
+    if (!createForm.customerId || !createForm.productName.trim() || !createForm.unitPrice) {
+      setCreateError("Customer, Product Name, and Unit Price are required.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(createForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create order");
+      setCreateOpen(false);
+      setCreateForm({
+        customerId: "",
+        productName: "",
+        quantity: "1",
+        unitPrice: "",
+        deliveryMethod: "standard",
+        deliveryAddress: "",
+      });
+      fetchOrders();
+    } catch (err: any) {
+      setCreateError(err.message || "Failed to create order");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteOrder = async () => {
+    if (!deleteTarget) return;
+    try {
+      await fetch(`/api/orders/${deleteTarget.id}`, { method: "DELETE" });
+      setDeleteTarget(null);
+      fetchOrders();
+    } catch (err) {
+      console.error("Delete order error:", err);
+    }
+  };
 
   const handleOpenEdit = (order: Order) => {
     setEditOrder(order);
@@ -132,9 +205,9 @@ export default function OrdersPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: "Total Orders",   value: orders.length,                                               color: "text-foreground" },
-            { label: "Active",         value: orders.filter(o => !["delivered","cancelled","returned"].includes(o.status)).length, color: "text-blue-600" },
-            { label: "Delivered",      value: orders.filter(o => o.status === "delivered").length,          color: "text-green-600" },
-            { label: "Paid Revenue",   value: `$${totalRevenue.toFixed(2)}`,                               color: "text-purple-600" },
+            { label: "Active",         value: orders.filter(o => !["delivered","cancelled","returned"].includes(o.status)).length, color: "text-blue-400" },
+            { label: "Delivered",      value: orders.filter(o => o.status === "delivered").length,          color: "text-emerald-400" },
+            { label: "Paid Revenue",   value: `$${totalRevenue.toFixed(2)}`,                               color: "text-purple-400" },
           ].map(stat => (
             <Card key={stat.label} className="border-border/60">
               <CardContent className="p-4">
@@ -180,7 +253,26 @@ export default function OrdersPage() {
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
           </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setCreateError("");
+              setCreateOpen(true);
+            }}
+            className="gap-1.5 text-xs h-9 sm:ml-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Create Order
+          </Button>
         </div>
+
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+        )}
 
         {/* Orders Table */}
         <Card className="border-border/60 bg-card">
@@ -268,6 +360,14 @@ export default function OrdersPage() {
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </Button>
+                            <Button
+                              variant="ghost" size="icon"
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => setDeleteTarget(order)}
+                              title="Delete Order"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -341,7 +441,7 @@ export default function OrdersPage() {
                 {viewOrder.deliveredAt && (
                   <div>
                     <p className="text-muted-foreground">Delivered On</p>
-                    <p className="font-semibold text-green-600">{new Date(viewOrder.deliveredAt).toDateString()}</p>
+                    <p className="font-semibold text-emerald-400">{new Date(viewOrder.deliveredAt).toDateString()}</p>
                   </div>
                 )}
               </div>
@@ -457,6 +557,133 @@ export default function OrdersPage() {
             <Button variant="outline" size="sm" onClick={() => setEditOrder(null)}>Cancel</Button>
             <Button size="sm" disabled={submitting} onClick={handleUpdateOrder}>
               {submitting ? "Saving..." : "Update Order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Order Modal */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create New Order</DialogTitle>
+            <DialogDescription className="text-xs">
+              Create a new customer order directly in the CRM.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateOrder} className="space-y-3">
+            {createError && (
+              <div className="flex items-center gap-2 rounded bg-destructive/10 p-2.5 text-xs text-destructive">
+                <AlertCircle className="h-4 w-4" />
+                {createError}
+              </div>
+            )}
+            <div className="space-y-1">
+              <Label className="text-xs">Customer *</Label>
+              <Select
+                value={createForm.customerId}
+                onValueChange={(v) => setCreateForm({ ...createForm, customerId: v })}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Select customer" />
+                </SelectTrigger>
+                <SelectContent>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.fullName} ({c.phone})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Product Name *</Label>
+              <Input
+                required
+                placeholder="e.g. Wireless Headphones Pro"
+                value={createForm.productName}
+                onChange={(e) => setCreateForm({ ...createForm, productName: e.target.value })}
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs">Quantity *</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  required
+                  value={createForm.quantity}
+                  onChange={(e) => setCreateForm({ ...createForm, quantity: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Unit Price (USD) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="99.99"
+                  value={createForm.unitPrice}
+                  onChange={(e) => setCreateForm({ ...createForm, unitPrice: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Delivery Method</Label>
+              <Select
+                value={createForm.deliveryMethod}
+                onValueChange={(v) => setCreateForm({ ...createForm, deliveryMethod: v })}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="express">Express</SelectItem>
+                  <SelectItem value="pickup">Pickup</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Delivery Address</Label>
+              <Input
+                placeholder="123 Main St, City"
+                value={createForm.deliveryAddress}
+                onChange={(e) => setCreateForm({ ...createForm, deliveryAddress: e.target.value })}
+                className="h-8 text-xs"
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={submitting}>
+                {submitting ? "Creating..." : "Create Order"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Order Confirmation Modal */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={() => setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirm Delete Order</DialogTitle>
+            <DialogDescription className="text-xs">
+              Are you sure you want to delete order <strong>{deleteTarget?.orderNumber}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleDeleteOrder}>
+              Confirm Delete
             </Button>
           </DialogFooter>
         </DialogContent>
