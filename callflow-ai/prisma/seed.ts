@@ -96,11 +96,116 @@ async function main() {
     { key: "knowledge:documents:delete", name: "Delete Documents", resource: "knowledge", action: "delete", scope: "organization" },
     { key: "knowledge:search:execute", name: "Search Knowledge Base", resource: "knowledge", action: "execute", scope: "organization" },
 
+    // HCM Permissions
+    { key: "hcm:employees:create", name: "Create Employees", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:employees:read", name: "Read Employees", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:employees:update", name: "Update Employees", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:employees:delete", name: "Delete Employees", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:departments:create", name: "Create Departments", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:departments:read", name: "Read Departments", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:departments:update", name: "Update Departments", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:departments:delete", name: "Delete Departments", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:attendance:create", name: "Create Attendance", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:attendance:read", name: "Read Attendance", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:leave:create", name: "Create Leave", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:leave:read", name: "Read Leave", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:leave:update", name: "Update Leave", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:designations:read", name: "Read Designations", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:designations:create", name: "Create Designations", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:designations:update", name: "Update Designations", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:designations:delete", name: "Delete Designations", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:branches:read", name: "Read Branches", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:branches:create", name: "Create Branches", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:branches:update", name: "Update Branches", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:branches:delete", name: "Delete Branches", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:recruitment:read", name: "Read Recruitment", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:recruitment:create", name: "Create Recruitment", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:recruitment:update", name: "Update Recruitment", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:recruitment:delete", name: "Delete Recruitment", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:payroll:read", name: "Read Payroll", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:payroll:create", name: "Create Payroll", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:payroll:update", name: "Update Payroll", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:performance:read", name: "Read Performance", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:performance:create", name: "Create Performance", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:performance:update", name: "Update Performance", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:documents:read", name: "Read Employee Documents", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:documents:create", name: "Create Employee Documents", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:documents:delete", name: "Delete Employee Documents", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:notifications:read", name: "Read HR Notifications", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:notifications:create", name: "Create HR Notifications", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:holidays:read", name: "Read Holidays", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:holidays:create", name: "Create Holidays", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:policies:read", name: "Read Attendance Policies", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:policies:create", name: "Create Attendance Policies", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:self_service:read", name: "Read Employee Self Service", resource: "hcm", action: "read", scope: "own" },
+
     // Settings Permissions
     { key: "settings:organization:manage", name: "Manage Organization Settings", resource: "settings", action: "manage", scope: "organization" },
     { key: "settings:members:manage", name: "Manage Team Members", resource: "settings", action: "manage", scope: "organization" },
     { key: "settings:roles:manage", name: "Manage Roles", resource: "settings", action: "manage", scope: "organization" },
     { key: "settings:billing:manage", name: "Manage Billing", resource: "settings", action: "manage", scope: "organization" },
+
+    // HCM Permissions
+    { key: "hcm:employees:create", name: "Create Employees", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:employees:read", name: "Read Employees", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:employees:update", name: "Update Employees", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:employees:delete", name: "Delete Employees", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:departments:create", name: "Create Departments", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:departments:read", name: "Read Departments", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:departments:update", name: "Update Departments", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:departments:delete", name: "Delete Departments", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:designations:create", name: "Create Designations", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:designations:read", name: "Read Designations", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:designations:update", name: "Update Designations", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:designations:delete", name: "Delete Designations", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:branches:create", name: "Create Branches", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:branches:read", name: "Read Branches", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:branches:update", name: "Update Branches", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:branches:delete", name: "Delete Branches", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:job-postings:create", name: "Create Job Postings", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:job-postings:read", name: "Read Job Postings", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:job-postings:update", name: "Update Job Postings", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:job-postings:delete", name: "Delete Job Postings", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:job-applications:create", name: "Create Job Applications", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:job-applications:read", name: "Read Job Applications", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:job-applications:update", name: "Update Job Applications", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:job-applications:delete", name: "Delete Job Applications", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:interviews:create", name: "Create Interviews", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:interviews:read", name: "Read Interviews", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:interviews:update", name: "Update Interviews", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:interviews:delete", name: "Delete Interviews", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:attendance:create", name: "Create Attendance Records", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:attendance:read", name: "Read Attendance Records", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:attendance:update", name: "Update Attendance Records", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:attendance:delete", name: "Delete Attendance Records", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:leave-types:create", name: "Create Leave Types", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:leave-types:read", name: "Read Leave Types", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:leave-types:update", name: "Update Leave Types", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:leave-types:delete", name: "Delete Leave Types", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:leave-requests:create", name: "Create Leave Requests", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:leave-requests:read", name: "Read Leave Requests", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:leave-requests:update", name: "Update Leave Requests", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:leave-requests:delete", name: "Delete Leave Requests", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:payroll:create", name: "Create Payroll Records", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:payroll:read", name: "Read Payroll Records", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:payroll:update", name: "Update Payroll Records", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:payroll:delete", name: "Delete Payroll Records", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:performance:create", name: "Create Performance Reviews", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:performance:read", name: "Read Performance Reviews", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:performance:update", name: "Update Performance Reviews", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:performance:delete", name: "Delete Performance Reviews", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:documents:create", name: "Create Employee Documents", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:documents:read", name: "Read Employee Documents", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:documents:update", name: "Update Employee Documents", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:documents:delete", name: "Delete Employee Documents", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:notifications:create", name: "Create HR Notifications", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:notifications:read", name: "Read HR Notifications", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:notifications:update", name: "Update HR Notifications", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:notifications:delete", name: "Delete HR Notifications", resource: "hcm", action: "delete", scope: "organization" },
+    { key: "hcm:recruitment:create", name: "Create Recruitment Records", resource: "hcm", action: "create", scope: "organization" },
+    { key: "hcm:recruitment:read", name: "Read Recruitment Records", resource: "hcm", action: "read", scope: "organization" },
+    { key: "hcm:recruitment:update", name: "Update Recruitment Records", resource: "hcm", action: "update", scope: "organization" },
+    { key: "hcm:recruitment:delete", name: "Delete Recruitment Records", resource: "hcm", action: "delete", scope: "organization" },
 
     // Platform Permissions (Super Admin only)
     { key: "platform:organizations:manage", name: "Manage All Organizations", resource: "platform", action: "manage", scope: "platform" },
@@ -120,27 +225,30 @@ async function main() {
 
   // ── System Roles ─────────────────────────────────────────────────────────────
   // Platform roles (organizationId = null)
-  const platformSuperAdmin = await prisma.role.upsert({
-    where: { name_organizationId: { name: "super_admin", organizationId: null as unknown as string } },
-    update: {},
-    create: {
-      name: "super_admin",
-      description: "Platform super administrator with full access",
-      isSystem: true,
-      organizationId: null as unknown as string,
-    },
-  });
+  const ensurePlatformRole = async (name: string, description: string) => {
+    const existing = await prisma.role.findFirst({
+      where: { name, organizationId: null },
+    });
+    if (existing) return existing;
+    return prisma.role.create({
+      data: {
+        name,
+        description,
+        isSystem: true,
+        organizationId: null,
+      },
+    });
+  };
 
-  const platformAdmin = await prisma.role.upsert({
-    where: { name_organizationId: { name: "admin", organizationId: null as unknown as string } },
-    update: {},
-    create: {
-      name: "admin",
-      description: "Platform administrator",
-      isSystem: true,
-      organizationId: null as unknown as string,
-    },
-  });
+  const platformSuperAdmin = await ensurePlatformRole(
+    "super_admin",
+    "Platform super administrator with full access"
+  );
+
+  const platformAdmin = await ensurePlatformRole(
+    "admin",
+    "Platform administrator"
+  );
 
   // Organization roles (will be created per organization, but we create templates)
   const orgRoles = [
@@ -324,11 +432,11 @@ async function main() {
 
   // ── Platform Super Admin User ────────────────────────────────────────────────
   const superAdminEmail = "superadmin@callflow.ai";
-  const existingSuperAdmin = await prisma.adminUser.findUnique({ where: { email: superAdminEmail } });
+  let superAdmin = await prisma.adminUser.findUnique({ where: { email: superAdminEmail } });
   
-  if (!existingSuperAdmin) {
+  if (!superAdmin) {
     const passwordHash = await hashPassword("ChangeMe123!");
-    await prisma.adminUser.create({
+    superAdmin = await prisma.adminUser.create({
       data: {
         email: superAdminEmail,
         passwordHash,
@@ -339,6 +447,99 @@ async function main() {
     });
     console.log("  ✓ Created platform super admin (email: superadmin@callflow.ai, password: ChangeMe123!)");
   }
+
+  // ── Default Demo User, Organization, Membership & Enterprise Subscription ────
+  let demoUser = await prisma.user.findUnique({ where: { email: superAdminEmail } });
+  if (!demoUser) {
+    demoUser = await prisma.user.create({
+      data: {
+        email: superAdminEmail,
+        passwordHash: superAdmin.passwordHash,
+        name: "Super Admin",
+        isActive: true,
+        emailVerified: true,
+      },
+    });
+  }
+
+  let demoOrg = await prisma.organization.findUnique({ where: { slug: "callflow-demo" } });
+  if (!demoOrg) {
+    demoOrg = await prisma.organization.create({
+      data: {
+        name: "CallFlow Demo Org",
+        slug: "callflow-demo",
+        status: "active",
+        ownedOrgs: {
+          connect: { id: demoUser.id },
+        },
+      },
+    });
+  }
+
+  let ownerRole = await prisma.role.findFirst({
+    where: { name: "owner", organizationId: demoOrg.id },
+  });
+  if (!ownerRole) {
+    ownerRole = await prisma.role.create({
+      data: {
+        name: "owner",
+        description: "Organization owner with full access",
+        isSystem: true,
+        organizationId: demoOrg.id,
+      },
+    });
+    for (const perm of allPermissions) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: ownerRole.id, permissionId: perm.id } },
+        update: {},
+        create: { roleId: ownerRole.id, permissionId: perm.id },
+      });
+    }
+  }
+
+  const existingMembership = await prisma.organizationMember.findFirst({
+    where: { organizationId: demoOrg.id, userId: demoUser.id },
+  });
+  if (!existingMembership) {
+    await prisma.organizationMember.create({
+      data: {
+        organizationId: demoOrg.id,
+        userId: demoUser.id,
+        roleId: ownerRole.id,
+        status: "active",
+      },
+    });
+  }
+
+  const enterprisePlan = await prisma.plan.findUnique({ where: { key: "enterprise" } });
+  if (enterprisePlan) {
+    const existingSub = await prisma.subscription.findFirst({
+      where: { organizationId: demoOrg.id, status: { in: ["trialing", "active"] } },
+    });
+    if (!existingSub) {
+      const now = new Date();
+      const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const sub = await prisma.subscription.create({
+        data: {
+          organizationId: demoOrg.id,
+          planId: enterprisePlan.id,
+          status: "active",
+          currentPeriodStart: now,
+          currentPeriodEnd: nextMonth,
+        },
+      });
+      for (const mod of allModules) {
+        await prisma.subscriptionItem.create({
+          data: {
+            subscriptionId: sub.id,
+            moduleId: mod.id,
+            quantity: 1,
+          },
+        });
+      }
+    }
+  }
+  console.log("  ✓ Created default organization (CallFlow Demo Org) with Enterprise modules enabled");
 
   console.log("\n✅ Database seeded successfully!");
 }

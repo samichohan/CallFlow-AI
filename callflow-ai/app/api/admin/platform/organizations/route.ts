@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [organizations, total] = await Promise.all([
+    const [organizations, total, allModules] = await Promise.all([
       prisma.organization.findMany({
         where,
         orderBy: { [sortBy]: sortOrder },
@@ -48,17 +48,22 @@ export async function GET(req: NextRequest) {
             },
           },
           subscriptions: {
-            include: { plan: true },
+            include: {
+              plan: true,
+              items: { include: { module: true } },
+            },
             where: { status: { in: ["trialing", "active", "past_due"] } },
           },
           billingCustomer: true,
         },
       }),
       prisma.organization.count({ where }),
+      prisma.module.findMany({ orderBy: { key: "asc" } }),
     ]);
 
     return NextResponse.json({
       organizations,
+      modules: allModules,
       pagination: {
         page,
         pageSize,

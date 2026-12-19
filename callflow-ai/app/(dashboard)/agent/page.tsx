@@ -10,27 +10,30 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Phone, PhoneOff, Mic, MicOff, Bot, Sparkles, AlertCircle, Clock, Volume2,
-  ShieldCheck, Database, CheckCircle2, Wrench, RefreshCw, Radio
+  ShieldCheck, Database, CheckCircle2, Wrench, RefreshCw, Radio, Send
 } from "lucide-react";
 import { useVapi } from "@/hooks/useVapi";
+import { useLocalVoice } from "@/hooks/useLocalVoice";
 import { formatCallDuration } from "@/lib/utils";
 import { Customer } from "@/types";
 
 export default function AgentPage() {
-  const {
-    callStatus,
-    isMuted,
-    isSpeaking,
-    volumeLevel,
-    duration,
-    messages,
-    activeCallId,
-    assistantId,
-    errorMessage,
-    startCall,
-    endCall,
-    toggleMute,
-  } = useVapi();
+  const [voiceEngine, setVoiceEngine] = useState<"local" | "vapi">("local");
+  const [textInput, setTextInput] = useState("");
+  const vapiVoice = useVapi();
+  const localVoice = useLocalVoice();
+
+  const callStatus = voiceEngine === "local" ? localVoice.callStatus : vapiVoice.callStatus;
+  const isMuted = voiceEngine === "local" ? localVoice.isMuted : vapiVoice.isMuted;
+  const isSpeaking = voiceEngine === "local" ? localVoice.isSpeaking : vapiVoice.isSpeaking;
+  const duration = voiceEngine === "local" ? localVoice.duration : vapiVoice.duration;
+  const messages = voiceEngine === "local" ? localVoice.messages : vapiVoice.messages;
+  const activeCallId = voiceEngine === "local" ? null : vapiVoice.activeCallId;
+  const assistantId = vapiVoice.assistantId;
+  const errorMessage = voiceEngine === "local" ? localVoice.errorMessage : vapiVoice.errorMessage;
+  const startCall = voiceEngine === "local" ? localVoice.startCall : vapiVoice.startCall;
+  const endCall = voiceEngine === "local" ? localVoice.endCall : vapiVoice.endCall;
+  const toggleMute = voiceEngine === "local" ? localVoice.toggleMute : vapiVoice.toggleMute;
 
   // Assistant cloud details from secure backend route
   const [assistantData, setAssistantData] = useState<any>(null);
@@ -182,13 +185,75 @@ export default function AgentPage() {
                       {assistantData?.name || "CallFlow Customer Support Agent"}
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      ID: <code className="font-mono">{assistantId ? `${assistantId.slice(0, 14)}...` : "Loading..."}</code>
-                      {assistantData?.model?.provider && ` • Provider: ${assistantData.model.provider}`}
+                      {voiceEngine === "local"
+                        ? `Engine: Groq gpt-oss-120b + ${localVoice.sttEngine === "soniox" ? "Soniox stt-rt-v6 / tts-rt-v2" : "Soniox (fallback Web Speech)"}`
+                        : (
+                          <>
+                            ID: <code className="font-mono">{assistantId ? `${assistantId.slice(0, 14)}...` : "Loading..."}</code>
+                            {assistantData?.model?.provider && ` • Provider: ${assistantData.model.provider}`}
+                          </>
+                        )}
                     </CardDescription>
                   </div>
                 </div>
 
-                {/* Call Status Badge */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Engine Switcher */}
+                  <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      disabled={callStatus === "connected" || callStatus === "connecting"}
+                      onClick={() => setVoiceEngine("local")}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        voiceEngine === "local"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Free Built-in (Groq)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={callStatus === "connected" || callStatus === "connecting"}
+                      onClick={() => setVoiceEngine("vapi")}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        voiceEngine === "vapi"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Vapi Cloud
+                    </button>
+                  </div>
+
+                  {voiceEngine === "local" && (
+                    <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => localVoice.setSpeechLang("en-US")}
+                        className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                          localVoice.speechLang === "en-US"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        EN
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => localVoice.setSpeechLang("ur-PK")}
+                        className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                          localVoice.speechLang === "ur-PK"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        UR
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Call Status Badge */}
                 <Badge
                   variant="outline"
                   className={
@@ -207,6 +272,7 @@ export default function AgentPage() {
                   )}
                   STATUS: {callStatus.toUpperCase()}
                 </Badge>
+                </div>
               </div>
             </CardHeader>
 
@@ -221,9 +287,13 @@ export default function AgentPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-medium text-foreground">
-                    <Database className="h-3.5 w-3.5 text-primary" /> Active CRM Tools:
+                    <Database className="h-3.5 w-3.5 text-primary" /> Active Voice Tools:
                   </span>
-                  <span>lookup_customer, lookup_order, create_support_ticket, lookup_ticket</span>
+                  <span>
+                    {voiceEngine === "local"
+                      ? "CRM (Customers, Leads, Deals, Orders, Tickets), HCM, Workflows, Knowledge Base"
+                      : "lookup_customer, lookup_order, create_support_ticket, lookup_ticket"}
+                  </span>
                 </div>
               </div>
 
@@ -241,7 +311,11 @@ export default function AgentPage() {
                     <div className="flex items-center justify-center gap-1.5 h-6">
                       <span className="text-xs font-medium text-emerald-400 flex items-center gap-1">
                         <Volume2 className="h-4 w-4 animate-bounce" />
-                        {isSpeaking ? "Voice stream active (Agent/Caller speaking)" : "Connected — listening..."}
+                        {voiceEngine === "local" && localVoice.isProcessing
+                          ? "Thinking & checking CRM..."
+                          : isSpeaking
+                          ? "Voice stream active (Agent speaking)"
+                          : "Connected — listening..."}
                       </span>
                     </div>
 
@@ -267,6 +341,36 @@ export default function AgentPage() {
                         End Call
                       </Button>
                     </div>
+
+                    {voiceEngine === "local" && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!textInput.trim() || localVoice.isProcessing) return;
+                          const msg = textInput;
+                          setTextInput("");
+                          void localVoice.sendTextMessage(msg);
+                        }}
+                        className="flex items-center gap-2 pt-2"
+                      >
+                        <Input
+                          value={textInput}
+                          onChange={(e) => setTextInput(e.target.value)}
+                          placeholder="Or type to test without mic..."
+                          className="h-9 text-xs"
+                          disabled={localVoice.isProcessing}
+                        />
+                        <Button
+                          type="submit"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!textInput.trim() || localVoice.isProcessing}
+                          className="h-9 px-3"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </Button>
+                      </form>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4 max-w-sm">
@@ -275,21 +379,27 @@ export default function AgentPage() {
                     </div>
                     <div>
                       <h3 className="text-base font-semibold text-foreground">
-                        Start Browser-Based Voice Call
+                        {voiceEngine === "local" ? "Start Free Built-in Voice Call" : "Start Browser-Based Voice Call"}
                       </h3>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Connects directly to your configured Vapi Assistant using WebRTC microphone audio.
+                        {voiceEngine === "local"
+                          ? "Uses Groq openai/gpt-oss-120b + Soniox stt-rt-v6 / tts-rt-v2 (auto-fallback to Web Speech if SONIOX_API_KEY is unset)."
+                          : "Connects directly to your configured Vapi Assistant using WebRTC microphone audio."}
                       </p>
                     </div>
 
                     <Button
                       onClick={handleStartCall}
-                      disabled={callStatus === "connecting" || !assistantId}
+                      disabled={callStatus === "connecting" || (voiceEngine === "vapi" && !assistantId)}
                       size="lg"
                       className="gap-2 w-full rounded-full font-semibold shadow-lg shadow-primary/25"
                     >
                       <Sparkles className="h-4 w-4" />
-                      {callStatus === "connecting" ? "Connecting to Vapi Voice Stream..." : "Start Demo Call"}
+                      {callStatus === "connecting"
+                        ? "Connecting..."
+                        : voiceEngine === "local"
+                        ? "Start Free Voice Call"
+                        : "Start Demo Call"}
                     </Button>
                   </div>
                 )}

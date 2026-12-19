@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAdmin } from "@/lib/auth";
 import { resolveTenantContext } from "@/lib/tenant";
+import { enforceModuleAccess } from "@/lib/entitlements";
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,6 +15,10 @@ export async function GET(req: NextRequest) {
     const tenantContext = await resolveTenantContext(admin.id);
     if (!tenantContext.organizationId) {
       return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+    const entitlement = await enforceModuleAccess(tenantContext, "crm");
+    if (!entitlement.allowed) {
+      return NextResponse.json({ error: "FORBIDDEN", message: entitlement.reason || "CRM module not enabled" }, { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -67,6 +72,10 @@ export async function POST(req: NextRequest) {
     const tenantContext = await resolveTenantContext(admin.id);
     if (!tenantContext.organizationId) {
       return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+    const entitlement = await enforceModuleAccess(tenantContext, "crm");
+    if (!entitlement.allowed) {
+      return NextResponse.json({ error: "FORBIDDEN", message: entitlement.reason || "CRM module not enabled" }, { status: 403 });
     }
 
     const body = await req.json();

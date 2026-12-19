@@ -115,22 +115,34 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);
 }
 
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const aBuf = Buffer.from(a, "hex");
+  const bBuf = Buffer.from(b, "hex");
+  if (aBuf.length !== bBuf.length || aBuf.length === 0) return false;
+  return cryptoNode.timingSafeEqual(aBuf, bBuf);
+}
+
 /**
- * Verify a password against a hash
+ * Verify a password against a hash.
+ * Supports bcrypt (preferred) and legacy SHA-256 hex hashes for backward compatibility.
  */
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   if (!hash) return false;
-  // Support bcrypt hashes (current seed format)
+  // Support bcrypt hashes (current format)
   if (hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$")) {
     return bcrypt.compare(password, hash);
   }
-  // Legacy fallback: SHA-256 hex hashes (pre-migration dev-only)
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const legacy = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-  return legacy === hash;
+  // Legacy fallback: SHA-256 hex hashes (pre-migration only). Kept for backward compatibility.
+  if (/^[a-f0-9]{64}$/i.test(hash)) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(password);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const legacy = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+    return timingSafeEqualHex(legacy, hash.toLowerCase());
+  }
+  return false;
 }
 
 /**

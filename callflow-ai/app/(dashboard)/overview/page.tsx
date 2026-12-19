@@ -24,7 +24,14 @@ export default function OverviewPage() {
     setError(null);
     try {
       const res = await fetch("/api/stats");
-      if (!res.ok) throw new Error("Failed to load dashboard data");
+      if (res.status === 401) {
+        window.location.href = "/admin/login?callbackUrl=/overview";
+        return;
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || errData.error || `Failed to load dashboard data (HTTP ${res.status})`);
+      }
       const data = await res.json();
       setStats(data.stats);
       setChartData(data.chartData || []);

@@ -4,8 +4,6 @@
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getCurrentAdmin } from "@/lib/auth";
-import { resolveTenantContext } from "@/lib/tenant";
 
 /**
  * Middleware for request processing
@@ -16,8 +14,36 @@ import { resolveTenantContext } from "@/lib/tenant";
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Protect admin routes
-  if (pathname.startsWith("/admin/voice") || pathname.startsWith("/admin/security")) {
+  // Protect admin and dashboard routes
+  const protectedPagePrefixes = [
+    "/admin/voice",
+    "/admin/security",
+    "/admin/platform",
+    "/overview",
+    "/customers",
+    "/leads",
+    "/deals",
+    "/pipeline",
+    "/orders",
+    "/tickets",
+    "/analytics",
+    "/agent",
+    "/calls",
+    "/knowledge",
+    "/documents",
+    "/workflows",
+    "/ai-agents",
+    "/automation",
+    "/agents",
+    "/hcm",
+    "/finance",
+    "/settings",
+    "/billing",
+    "/team",
+    "/notifications",
+  ];
+
+  if (protectedPagePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
     const sessionCookie = request.cookies.get("callflow_admin_session");
 
     if (!sessionCookie) {
@@ -70,6 +96,29 @@ export const config = {
   matcher: [
     "/admin/voice/:path*",
     "/admin/security/:path*",
+    "/admin/platform/:path*",
+    "/overview/:path*",
+    "/customers/:path*",
+    "/leads/:path*",
+    "/deals/:path*",
+    "/pipeline/:path*",
+    "/orders/:path*",
+    "/tickets/:path*",
+    "/analytics/:path*",
+    "/agent/:path*",
+    "/calls/:path*",
+    "/knowledge/:path*",
+    "/documents/:path*",
+    "/workflows/:path*",
+    "/ai-agents/:path*",
+    "/automation/:path*",
+    "/agents/:path*",
+    "/hcm/:path*",
+    "/finance/:path*",
+    "/settings/:path*",
+    "/billing/:path*",
+    "/team/:path*",
+    "/notifications/:path*",
     "/api/admin/:path*",
     "/api/crm/:path*",
     "/api/voice/:path*",

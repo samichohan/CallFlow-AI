@@ -8,6 +8,7 @@ import { adminCanAccessOrganization } from "@/lib/auth-helpers";
 import { z } from "zod";
 import { serializeError, isAppError, getStatusCode, AppError, ForbiddenError , ErrorCode} from "@/lib/errors";
 import { generateToken } from "@/lib/crypto";
+import { sendInvitationEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -99,8 +100,22 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // TODO: Send invitation email
-    // await sendInvitationEmail(invitation);
+    // Send invitation email (non-fatal if email fails)
+    try {
+      await sendInvitationEmail({
+        to: invitation.email,
+        inviterName: invitation.invitedBy?.name || "A team member",
+        inviterEmail: invitation.invitedBy?.email || "",
+        organizationName: invitation.organization?.name || "Unknown",
+        organizationSlug: invitation.organization?.slug || "",
+        invitationUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/invite/${invitation.token}`,
+        roleName: invitation.role?.name || "Member",
+        expiresAt: invitation.expiresAt,
+      });
+    } catch (emailError) {
+      console.error("Invitation email send failed:", emailError);
+      // Don't fail the invitation creation if email fails
+    }
 
     logger.info("invitation_created", {
       invitationId: invitation.id,

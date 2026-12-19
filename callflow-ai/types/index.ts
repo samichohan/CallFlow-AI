@@ -98,6 +98,95 @@ export interface DashboardStats {
   pendingTickets: number;
 }
 
+export interface Document {
+  id: string;
+  title: string;
+  description: string | null;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  s3Key: string;
+  s3Bucket: string;
+  status: string;
+  processingError: string | null;
+  chunkCount: number;
+  metadata: Record<string, any> | null;
+  uploadedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  uploader?: { id: string; name: string; email: string } | null;
+  downloadUrl?: string;
+}
+
+export interface Lead {
+  id: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  company?: string | null;
+  source?: string | null;
+  status: string;
+  score: number;
+  assignedToId?: string | null;
+  assignedTo?: { id: string; name: string; email: string } | null;
+  convertedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { activities: number; deal: number };
+  activities?: Activity[];
+  deal?: Deal | null;
+}
+
+export interface Pipeline {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  stages: Stage[];
+  _count?: { deals: number };
+}
+
+export interface Stage {
+  id: string;
+  pipelineId: string;
+  name: string;
+  order: number;
+  probability: number;
+  isClosed: boolean;
+  isWon: boolean;
+  color: string | null;
+  deals: Deal[];
+}
+
+export interface Deal {
+  id: string;
+  name: string;
+  value: number;
+  probability: number;
+  pipelineId: string;
+  stageId: string;
+  customerId?: string | null;
+  leadId?: string | null;
+  expectedCloseDate?: string | null;
+  customer?: { id: string; fullName: string; phone: string } | null;
+  lead?: { id: string; fullName: string } | null;
+  stage?: { id: string; name: string; isWon: boolean; isClosed: boolean } | null;
+  pipeline?: { id: string; name: string } | null;
+  assignee?: { id: string; name: string; email: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Activity {
+  id: string;
+  type: string;
+  subject: string;
+  description?: string | null;
+  entityType: string;
+  entityId: string;
+  user?: { name: string; email: string } | null;
+  createdAt: string;
+}
+
 export interface CallsChartData {
   date: string;
   total: number;

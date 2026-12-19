@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/admin/voice";
+  const callbackUrl = searchParams.get("callbackUrl") || "/overview";
   
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,9 +61,9 @@ function LoginForm() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
             <Lock className="h-6 w-6 text-white" />
           </div>
-          <CardTitle className="text-xl">Admin Sign In</CardTitle>
+          <CardTitle className="text-xl">Sign In to CallFlow AI</CardTitle>
           <CardDescription>
-            Access the Voice Provider Management Center
+            Access your company workspace & enterprise modules
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -99,6 +99,9 @@ function LoginForm() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
+                <Link href="/forgot-password" className="text-xs text-primary hover:underline">
+                  Forgot password?
+                </Link>
               </div>
               <div className="relative">
                 <Input
@@ -127,12 +130,20 @@ function LoginForm() {
             </Button>
           </form>
           
-          <p className="text-center text-xs text-muted-foreground">
-            Need to create an admin account?{" "}
-            <Link href="/admin/signup" className="text-primary hover:underline font-medium">
-              Sign up / Initial Setup
-            </Link>
-          </p>
+          <div className="space-y-2 text-center text-xs text-muted-foreground pt-2">
+            <p>
+              New company?{" "}
+              <Link href="/signup" className="text-primary hover:underline font-medium">
+                Create Company Account
+              </Link>
+            </p>
+            <p>
+              Platform administrator?{" "}
+              <Link href="/admin/signup" className="text-muted-foreground hover:underline">
+                Admin Setup
+              </Link>
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -1,9 +1,25 @@
 // app/api/stats/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdmin } from "@/lib/auth";
+import { resolveTenantContext } from "@/lib/tenant";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    const admin = await getCurrentAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 });
+    }
+
+    const tenantContext = await resolveTenantContext(admin.id);
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 });
+    }
+
+    const organizationId = tenantContext.organizationId;
+
     const [
       totalCustomers,
       totalCalls,
@@ -16,23 +32,25 @@ export async function GET() {
       recentCalls,
       recentTickets,
     ] = await Promise.all([
-      prisma.customer.count(),
-      prisma.call.count(),
-      prisma.call.count({ where: { status: "ended" } }),
-      prisma.call.count({ where: { status: "missed" } }),
+      prisma.customer.count({ where: { organizationId } }),
+      prisma.call.count({ where: { organizationId } }),
+      prisma.call.count({ where: { organizationId, status: "ended" } }),
+      prisma.call.count({ where: { organizationId, status: "missed" } }),
       prisma.call.aggregate({
         _avg: { duration: true },
-        where: { duration: { not: null } },
+        where: { organizationId, duration: { not: null } },
       }),
-      prisma.supportTicket.count(),
-      prisma.supportTicket.count({ where: { status: "resolved" } }),
-      prisma.supportTicket.count({ where: { status: { in: ["open", "in-progress"] } } }),
+      prisma.supportTicket.count({ where: { organizationId } }),
+      prisma.supportTicket.count({ where: { organizationId, status: "resolved" } }),
+      prisma.supportTicket.count({ where: { organizationId, status: { in: ["open", "in-progress"] } } }),
       prisma.call.findMany({
+        where: { organizationId },
         take: 5,
         orderBy: { createdAt: "desc" },
         include: { customer: true },
       }),
       prisma.supportTicket.findMany({
+        where: { organizationId },
         take: 5,
         orderBy: { createdAt: "desc" },
         include: { customer: true },
@@ -41,8 +59,9 @@ export async function GET() {
 
     const avgCallDuration = Math.round(callsWithDuration._avg.duration || 0);
 
-    // Activity breakdown over recent days
+    // Activity breakdown over recent days (organization-scoped)
     const calls = await prisma.call.findMany({
+      where: { organizationId },
       orderBy: { createdAt: "desc" },
       take: 100,
     });

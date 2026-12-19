@@ -32,8 +32,6 @@ export async function GET(
     const { id } = await params;
 
     // Check access
-    // Convert admin to tenant context for access check
-    const { adminCanAccessOrganization } = await import("@/lib/auth-helpers");
     const hasAccess = await adminCanAccessOrganization(admin, id);
     if (!hasAccess) {
       return NextResponse.json(
@@ -103,13 +101,6 @@ export async function PUT(
 
     const body = await req.json();
     const validation = validateBody(updateOrganizationSchema, body);
-
-    if (!validation.success) {
-      return NextResponse.json(
-        { error: "VALIDATION_ERROR", message: "Validation failed", issues: validation.error?.issues },
-        { status: 400 }
-      );
-    }
 
     if (!validation.success) {
       return NextResponse.json(

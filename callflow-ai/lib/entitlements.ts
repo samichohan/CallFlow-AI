@@ -44,19 +44,19 @@ export async function checkModuleAccess(
     return { allowed: false, reason: "No active subscription", requiredModule: moduleKey };
   }
 
-  // Check if module is in plan
+  // Check if module is explicitly enabled on this organization's subscription items
+  const isEnabled = subscription.items.some(item => item.module.key === moduleKey);
+  if (isEnabled) {
+    return { allowed: true };
+  }
+
+  // Otherwise check if module is included in plan (when no explicit items override)
   const planModule = subscription.plan.modules.find(pm => pm.module.key === moduleKey);
   if (!planModule) {
     return { allowed: false, reason: `Module ${moduleKey} not included in current plan`, requiredModule: moduleKey };
   }
 
-  // Check if module is explicitly enabled
-  const isEnabled = subscription.items.some(item => item.module.key === moduleKey);
-  if (!isEnabled) {
-    return { allowed: false, reason: `Module ${moduleKey} is not enabled`, requiredModule: moduleKey };
-  }
-
-  return { allowed: true };
+  return { allowed: false, reason: `Module ${moduleKey} is not enabled`, requiredModule: moduleKey };
 }
 
 /**

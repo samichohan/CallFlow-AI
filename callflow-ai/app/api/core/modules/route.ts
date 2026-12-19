@@ -4,7 +4,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, getCurrentAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { adminCanAccessOrganization } from "@/lib/auth-helpers";
+import { adminCanAccessOrganization, resolveAdminActiveMembership } from "@/lib/auth-helpers";
+import { resolveTenantContext } from "@/lib/tenant";
 import { z } from "zod";
 import { serializeError, isAppError, getStatusCode, AppError, ForbiddenError , ErrorCode} from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 const updateModuleSchema = z.object({
   moduleId: z.string().min(1, "Module ID is required"),
   enabled: z.boolean(),
+  organizationId: z.string().optional(),
 });
 
 /**
@@ -32,29 +34,43 @@ export async function GET(req: NextRequest) {
 
     if (admin.role === "super_admin") {
       if (!organizationId) {
-        return NextResponse.json(
-          { error: "VALIDATION_ERROR", message: "organizationId query parameter required for super_admin" },
-          { status: 400 }
-        );
+        const membership = await resolveAdminActiveMembership(admin);
+        if (membership) {
+          organizationId = membership.organizationId;
+        } else {
+          const defaultOrg = await prisma.organization.findFirst({
+            orderBy: { createdAt: "asc" },
+          });
+          organizationId = defaultOrg?.id || null;
+        }
       }
     } else {
-      const membership = await prisma.organizationMember.findFirst({
-        where: { userId: admin.id, status: "active" },
-      });
+      const membership = await resolveAdminActiveMembership(admin);
       if (!membership) {
         return NextResponse.json({ modules: [], enabledModules: [] });
       }
       organizationId = membership.organizationId;
     }
 
-    const hasAccess = await adminCanAccessOrganization(admin, organizationId!);
+    if (!organizationId) {
+      const allModules = await prisma.module.findMany({
+        orderBy: { key: "asc" },
+      });
+      const modules = allModules.map((module) => ({
+        ...module,
+        isEntitled: module.isCore || module.defaultEnabled,
+        isEnabled: module.isCore || module.defaultEnabled,
+      }));
+      return NextResponse.json({ modules, subscription: null });
+    }
+
+    const hasAccess = await adminCanAccessOrganization(admin, organizationId);
     if (!hasAccess) {
       throw new ForbiddenError("Cannot access modules for this organization");
     }
 
-    // Get all available modules
+    // Get all available modules (including core modules so UI and ModuleContext receive them)
     const allModules = await prisma.module.findMany({
-      where: { isCore: false }, // Only show non-core modules as toggleable
       orderBy: { key: "asc" },
     });
 
@@ -70,14 +86,14 @@ export async function GET(req: NextRequest) {
     // Determine enabled modules based on plan
     const planModuleIds = new Set(subscription?.plan.modules.map(pm => pm.moduleId) || []);
     const enabledModuleIds = new Set(
-      subscription?.items.map(item => item.moduleId) || 
+      subscription?.items.map(item => item.moduleId) ||
       Array.from(planModuleIds)
     );
 
     const modules = allModules.map(module => ({
       ...module,
-      isEntitled: planModuleIds.has(module.id),
-      isEnabled: enabledModuleIds.has(module.id),
+      isEntitled: module.isCore || planModuleIds.has(module.id) || enabledModuleIds.has(module.id),
+      isEnabled: module.isCore || enabledModuleIds.has(module.id) || (!subscription && module.defaultEnabled),
     }));
 
     return NextResponse.json({ modules, subscription: subscription ? { plan: subscription.plan } : null });
@@ -96,7 +112,7 @@ export async function GET(req: NextRequest) {
  */
 export async function PUT(req: NextRequest) {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin(req);
     const body = await req.json();
     
     const validation = updateModuleSchema.safeParse(body);
@@ -107,18 +123,17 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const { moduleId, enabled } = validation.data;
+    const { moduleId, enabled, organizationId: targetOrgId } = validation.data;
 
-    // Get organization from membership
-    const membership = await prisma.organizationMember.findFirst({
-      where: { userId: admin.id, status: "active" },
-    });
+    const tenant = await resolveTenantContext(admin.id);
+    const organizationId =
+      (admin.role === "super_admin" || tenant.isSuperAdmin) && targetOrgId
+        ? targetOrgId
+        : tenant.organizationId;
 
-    if (!membership) {
+    if (!organizationId) {
       return NextResponse.json({ error: "FORBIDDEN", message: "No active organization membership" }, { status: 403 });
     }
-
-    const organizationId = membership.organizationId;
 
     // Check if super_admin or organization owner
     const hasAccess = await adminCanAccessOrganization(admin, organizationId);
@@ -142,8 +157,12 @@ export async function PUT(req: NextRequest) {
       throw new AppError("No active subscription found", { statusCode: 400, code: ErrorCode.NO_SUBSCRIPTION });
     }
 
-    // Check if module is entitled by plan
-    const isEntitled = subscription.plan.modules.some(pm => pm.moduleId === moduleId);
+    // Check if module is entitled by plan (super_admin can also toggle for any active org)
+    const isEntitled =
+      admin.role === "super_admin" ||
+      tenant.isSuperAdmin ||
+      subscription.plan.modules.some(pm => pm.moduleId === moduleId) ||
+      subscription.items.some(item => item.moduleId === moduleId);
     if (!isEntitled) {
       throw new AppError("Module not included in current plan", { statusCode: 403, code: ErrorCode.NOT_ENTITLED });
     }

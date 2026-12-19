@@ -429,11 +429,11 @@ export default function CustomersPage() {
               {/* Linked Calls */}
               <div>
                 <h4 className="font-semibold text-foreground mb-2">Previous Calls ({viewCustomer.calls?.length || 0})</h4>
-                {viewCustomer.calls?.length === 0 ? (
+                {!viewCustomer.calls?.length ? (
                   <p className="text-muted-foreground">No call history recorded.</p>
                 ) : (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {viewCustomer.calls.map((c: any) => (
+                    {(viewCustomer.calls || []).map((c: any) => (
                       <div key={c.id} className="flex items-center justify-between rounded border border-border/40 p-2">
                         <div>
                           <p className="font-medium text-foreground">{c.summary || "Call completed"}</p>
@@ -453,11 +453,11 @@ export default function CustomersPage() {
               {/* Linked Orders */}
               <div>
                 <h4 className="font-semibold text-foreground mb-2">Customer Orders ({viewCustomer.orders?.length || 0})</h4>
-                {viewCustomer.orders?.length === 0 ? (
+                {!viewCustomer.orders?.length ? (
                   <p className="text-muted-foreground">No orders recorded for this customer.</p>
                 ) : (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {viewCustomer.orders.map((o: any) => (
+                    {(viewCustomer.orders || []).map((o: any) => (
                       <div key={o.id} className="flex items-center justify-between rounded border border-border/40 p-2">
                         <div>
                           <p className="font-semibold text-foreground font-mono">{o.orderNumber} • ${o.totalAmount.toFixed(2)}</p>
@@ -476,12 +476,14 @@ export default function CustomersPage() {
 
               {/* Linked Tickets */}
               <div>
-                <h4 className="font-semibold text-foreground mb-2">Support Tickets ({viewCustomer.supportTickets?.length || 0})</h4>
-                {viewCustomer.supportTickets?.length === 0 ? (
+                <h4 className="font-semibold text-foreground mb-2">
+                  Support Tickets ({(viewCustomer.tickets || viewCustomer.supportTickets || []).length})
+                </h4>
+                {!(viewCustomer.tickets || viewCustomer.supportTickets || []).length ? (
                   <p className="text-muted-foreground">No support tickets found.</p>
                 ) : (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {viewCustomer.supportTickets.map((t: any) => (
+                    {(viewCustomer.tickets || viewCustomer.supportTickets || []).map((t: any) => (
                       <div key={t.id} className="flex items-center justify-between rounded border border-border/40 p-2">
                         <div>
                           <p className="font-medium text-foreground">{t.subject}</p>

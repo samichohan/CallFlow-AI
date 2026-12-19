@@ -5,12 +5,28 @@ import { AdminUser } from "@/lib/auth";
 import { TenantContext, canAccessOrganization, hasPermission } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 
+export async function resolveAdminUserRecord(admin: AdminUser) {
+  // Prefer direct ID match; fall back to email bridge (registration creates AdminUser + User).
+  const byId = await prisma.user.findUnique({ where: { id: admin.id } });
+  if (byId) return byId;
+  return prisma.user.findUnique({ where: { email: admin.email.toLowerCase() } });
+}
+
+export async function resolveAdminActiveMembership(admin: AdminUser) {
+  const user = await resolveAdminUserRecord(admin);
+  if (!user) return null;
+  return prisma.organizationMember.findFirst({
+    where: { userId: user.id, status: "active" },
+    include: { organization: true, role: true, user: true },
+  });
+}
+
 /**
  * Convert AdminUser to TenantContext by resolving memberships
  */
 export async function adminToTenantContext(admin: AdminUser): Promise<TenantContext> {
   try {
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: admin.id },
       include: {
         memberships: {
@@ -27,10 +43,39 @@ export async function adminToTenantContext(admin: AdminUser): Promise<TenantCont
       },
     });
 
+    // Bridge AdminUser -> User by email when IDs differ (registration flow).
     if (!user) {
+      user = await prisma.user.findUnique({
+        where: { email: admin.email.toLowerCase() },
+        include: {
+          memberships: {
+            include: {
+              role: {
+                include: {
+                  permissions: {
+                    include: { permission: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    if (!user) {
+      let fallbackOrgId: string | null = null;
+      let fallbackOrgSlug: string | null = null;
+      if (admin.role === "super_admin") {
+        const defaultOrg = await prisma.organization.findFirst({
+          orderBy: { createdAt: "asc" },
+        });
+        fallbackOrgId = defaultOrg?.id ?? null;
+        fallbackOrgSlug = defaultOrg?.slug ?? null;
+      }
       return {
-        organizationId: null,
-        organizationSlug: null,
+        organizationId: fallbackOrgId,
+        organizationSlug: fallbackOrgSlug,
         userId: admin.id,
         userEmail: admin.email,
         userRole: admin.role,
@@ -46,9 +91,18 @@ export async function adminToTenantContext(admin: AdminUser): Promise<TenantCont
     );
 
     if (!activeMembership) {
+      let fallbackOrgId: string | null = null;
+      let fallbackOrgSlug: string | null = null;
+      if (admin.role === "super_admin") {
+        const defaultOrg = await prisma.organization.findFirst({
+          orderBy: { createdAt: "asc" },
+        });
+        fallbackOrgId = defaultOrg?.id ?? null;
+        fallbackOrgSlug = defaultOrg?.slug ?? null;
+      }
       return {
-        organizationId: null,
-        organizationSlug: null,
+        organizationId: fallbackOrgId,
+        organizationSlug: fallbackOrgSlug,
         userId: admin.id,
         userEmail: admin.email,
         userRole: admin.role,

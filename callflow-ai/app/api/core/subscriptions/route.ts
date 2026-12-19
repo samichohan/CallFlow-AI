@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
 const createSubscriptionSchema = z.object({
   organizationId: z.string().min(1, "Organization ID is required"),
   planId: z.string().min(1, "Plan ID is required"),
-  billingCycle: z.enum(["monthly", "yearly"]).default("monthly"),
   trialDays: z.number().int().min(0).max(90).optional().default(14),
 });
 
@@ -66,7 +65,7 @@ export async function GET(req: NextRequest) {
     }
 
     const subscription = await prisma.subscription.findFirst({
-      where: { organizationId, status: { not: "cancelled" } },
+      where: { organizationId, status: { notIn: ["canceled", "incomplete_expired"] } },
       include: {
         plan: true,
         items: { include: { module: true } },
@@ -101,7 +100,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { organizationId, planId, billingCycle, trialDays } = validation.data;
+    const { organizationId, planId, trialDays } = validation.data;
 
     // Check access
     const hasAccess = await adminCanAccessOrganization(admin, organizationId);
@@ -117,7 +116,7 @@ export async function POST(req: NextRequest) {
 
     // Check for existing active subscription
     const existingSubscription = await prisma.subscription.findFirst({
-      where: { organizationId, status: { in: ["trialing", "active", "past_due"] } },
+      where: { organizationId, status: { in: ["trialing", "active", "past_due", "paused"] } },
     });
 
     if (existingSubscription) {
@@ -138,10 +137,9 @@ export async function POST(req: NextRequest) {
           ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000)
           : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         items: {
-          create: plan.modules.map(pm => ({
+          create: plan.modules.map((pm) => ({
             moduleId: pm.moduleId,
             quantity: 1,
-            unitPrice: 0, // Price handled at plan level
           })),
         },
       },
@@ -155,7 +153,6 @@ export async function POST(req: NextRequest) {
       subscriptionId: subscription.id,
       organizationId,
       planId,
-      billingCycle,
       status: initialStatus,
       createdBy: admin.id,
     });

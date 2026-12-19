@@ -14,16 +14,26 @@ import { Button } from "@/components/ui/button";
 import { getVoiceProviderRegistry } from "@/lib/voice-providers/registry";
 import { VoiceProviderDB } from "@/lib/voice-providers/db";
 
+export const dynamic = "force-dynamic";
+
 async function getOverviewData() {
-  const providers = await VoiceProviderDB.getAllProviders();
-  const registry = getVoiceProviderRegistry();
-  const activeProvider = registry.getActiveProvider();
-  
-  return { providers, activeProvider };
+  try {
+    const providers = await VoiceProviderDB.getAllProviders();
+    const registry = getVoiceProviderRegistry();
+    const activeProvider = registry.getActiveProvider();
+
+    return { providers, activeProvider, dbError: null as string | null };
+  } catch (err: any) {
+    return {
+      providers: [],
+      activeProvider: null,
+      dbError: err?.message || "Database is temporarily unavailable.",
+    };
+  }
 }
 
 export default async function VoiceOverviewPage() {
-  const { providers, activeProvider } = await getOverviewData();
+  const { providers, activeProvider, dbError } = await getOverviewData();
   
   const stats = {
     totalProviders: providers.length,
@@ -47,6 +57,16 @@ export default async function VoiceOverviewPage() {
         </Link>
       </div>
       
+      {/* Database unavailable banner */}
+      {dbError && (
+        <Card className="border-destructive/50 bg-destructive/10">
+          <CardContent className="flex items-center gap-3 p-4 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>Unable to load voice providers from PostgreSQL: {dbError}</span>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Stats Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard

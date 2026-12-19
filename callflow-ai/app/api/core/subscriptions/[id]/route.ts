@@ -13,8 +13,7 @@ export const dynamic = "force-dynamic";
 
 const updateSubscriptionSchema = z.object({
   planId: z.string().optional(),
-  billingCycle: z.enum(["monthly", "yearly"]).optional(),
-  status: z.enum(["trialing", "active", "past_due", "cancelled", "expired", "paused"]).optional(),
+  status: z.enum(["trialing", "active", "past_due", "canceled", "incomplete", "incomplete_expired", "paused"]).optional(),
   cancelAtPeriodEnd: z.boolean().optional(),
 });
 
@@ -97,7 +96,7 @@ export async function PUT(
       throw new ForbiddenError("Cannot modify this subscription");
     }
 
-    const { planId, billingCycle, status, cancelAtPeriodEnd } = validation.data;
+    const { planId, status, cancelAtPeriodEnd } = validation.data;
 
     // Handle plan change (upgrade/downgrade)
     if (planId && planId !== subscription.planId) {
@@ -110,13 +109,14 @@ export async function PUT(
     // Build update data
     const updateData: any = {};
     if (planId) updateData.planId = planId;
-    if (billingCycle) updateData.billingCycle = billingCycle;
+
     if (status) updateData.status = status;
     if (typeof cancelAtPeriodEnd === "boolean") updateData.cancelAtPeriodEnd = cancelAtPeriodEnd;
 
-    // If status is cancelled, set canceledAt
-    if (status === "cancelled") {
+    // If status is canceled, set canceledAt
+    if (status === "canceled") {
       updateData.canceledAt = new Date();
+      updateData.cancelAtPeriodEnd = false;
     }
 
     // If plan changed, update subscription items
@@ -135,11 +135,10 @@ export async function PUT(
         await tx.subscriptionItem.deleteMany({ where: { subscriptionId: id } });
         
         await tx.subscriptionItem.createMany({
-          data: newPlan!.modules.map(pm => ({
+          data: newPlan!.modules.map((pm) => ({
             subscriptionId: id,
             moduleId: pm.moduleId,
             quantity: 1,
-            unitPrice: 0,
           })),
         });
 
@@ -187,7 +186,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin(req);
     const { id } = await params;
     const body = await req.json();
 
@@ -225,22 +224,24 @@ export async function POST(
     switch (action) {
       case "cancel":
         updateData = {
-          status: "cancelled",
+          status: "canceled",
           canceledAt: new Date(),
-          cancelReason: reason,
+          cancelAtPeriodEnd: false,
+          endedAt: new Date(),
+          metadata: { ...(typeof subscription.metadata === 'object' && subscription.metadata ? subscription.metadata : {}), cancelReason: reason || null },
         };
         break;
       case "pause":
         if (subscription.status === "paused") {
           throw new AppError("Subscription is already paused", { statusCode: 400, code: ErrorCode.INVALID_INPUT });
         }
-        updateData = { status: "paused", pausedAt: new Date() };
+        updateData = { status: "paused" };
         break;
       case "resume":
         if (subscription.status !== "paused") {
           throw new AppError("Subscription is not paused", { statusCode: 400, code: ErrorCode.INVALID_INPUT });
         }
-        updateData = { status: "active", resumedAt: new Date() };
+        updateData = { status: "active" };
         break;
       case "renew":
         updateData = {

@@ -14,6 +14,35 @@ export interface MessageItem {
   isPartial?: boolean;
 }
 
+function extractVapiErrorMessage(err: any, fallback = "Voice connection encountered an error."): string {
+  if (!err) return fallback;
+  if (typeof err === "string") return err;
+  const candidate =
+    err?.error?.message?.message ??
+    err?.error?.message ??
+    err?.error?.msg ??
+    err?.errorMsg ??
+    err?.message?.message ??
+    err?.message;
+  if (typeof candidate === "string" && candidate.trim()) return candidate;
+  if (candidate && typeof candidate === "object") {
+    if (typeof candidate.message === "string") return candidate.message;
+    try {
+      return JSON.stringify(candidate);
+    } catch {
+      return fallback;
+    }
+  }
+  if (typeof err === "object") {
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return fallback;
+    }
+  }
+  return String(err);
+}
+
 export function useVapi() {
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
   const [isMuted, setIsMuted] = useState(false);
@@ -293,7 +322,7 @@ export function useVapi() {
         vapi.on("error", (error: any) => {
           console.error("Vapi Web SDK error:", error);
           setCallStatus("error");
-          setErrorMessage(error?.message || "Voice connection encountered an error.");
+          setErrorMessage(extractVapiErrorMessage(error, "Voice connection encountered an error."));
           if (timerRef.current) clearInterval(timerRef.current);
         });
       } catch (e: any) {
@@ -365,7 +394,7 @@ export function useVapi() {
       } catch (err: any) {
         console.error("Failed to start Vapi call:", err);
         setCallStatus("error");
-        setErrorMessage(err.message || "Failed to start call with Vapi Assistant.");
+        setErrorMessage(extractVapiErrorMessage(err, "Failed to start call with Vapi Assistant."));
       }
     },
     [assistantId, publicKey]

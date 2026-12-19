@@ -21,6 +21,18 @@ import {
   executeGetCustomerOrders,
   executeCreateOrder,
   executeUpdateOrder,
+  executeCreateLead,
+  executeLookupLead,
+  executeUpdateLead,
+  executeConvertLead,
+  executeCreatePipeline,
+  executeLookupPipeline,
+  executeCreatePipelineStage,
+  executeCreateDeal,
+  executeLookupDeal,
+  executeUpdateDeal,
+  executeCreateActivity,
+  executeLookupActivity,
 } from '../lib/tools.js';
 
 const prisma = new PrismaClient();
@@ -289,6 +301,142 @@ async function runTests() {
   await prisma.customer.deleteMany({ where: { organizationId: CRM_ORG } });
   await prisma.supportTicket.deleteMany({ where: { organizationId: CRM_ORG } });
   await prisma.order.deleteMany({ where: { organizationId: CRM_ORG } });
+
+  // === ADVANCED CRM TOOLS INTEGRATION TESTS ===
+  console.log('\n--- ADVANCED CRM TOOLS INTEGRATION TESTS ---');
+  const ADV_ORG = 'org_crm_test';
+  await prisma.lead.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.pipeline.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.activity.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.deal.deleteMany({ where: { organizationId: ADV_ORG } });
+
+  console.log('\n--- Test 13: create_lead ---');
+  const leadResult = await executeCreateLead({
+    full_name: 'Advanced Lead',
+    phone: '+17777777777',
+    email: 'lead@adv.com',
+    company: 'Adv Co',
+    source: 'web',
+    organization_id: ADV_ORG,
+  });
+  assert(leadResult.success === true, 'create_lead: success');
+  assert(leadResult.lead_id !== undefined, 'create_lead: returns lead_id');
+  const leadId = leadResult.lead_id;
+
+  console.log('\n--- Test 14: lookup_lead ---');
+  const leadLookup = await executeLookupLead({
+    phone: '+17777777777',
+    organization_id: ADV_ORG,
+  });
+  assert(leadLookup.success === true, 'lookup_lead: success');
+  assert(leadLookup.found === true, 'lookup_lead: found');
+  assert(leadLookup.lead_id === leadId, 'lookup_lead: correct id');
+
+  console.log('\n--- Test 15: update_lead ---');
+  const leadUpdate = await executeUpdateLead({
+    lead_id: leadId,
+    status: 'contacted',
+    score: 50,
+    organization_id: ADV_ORG,
+  });
+  assert(leadUpdate.success === true, 'update_lead: success');
+  assert(leadUpdate.status === 'contacted', 'update_lead: updated status');
+  assert(leadUpdate.score === 50, 'update_lead: updated score');
+
+  console.log('\n--- Test 16: create_pipeline ---');
+  const pipelineResult = await executeCreatePipeline({
+    name: 'Test Pipeline',
+    organization_id: ADV_ORG,
+  });
+  assert(pipelineResult.success === true, 'create_pipeline: success');
+  assert(pipelineResult.pipeline_id !== undefined, 'create_pipeline: returns pipeline_id');
+  const pipelineId = pipelineResult.pipeline_id;
+
+  console.log('\n--- Test 17: lookup_pipeline ---');
+  const pipelineLookup = await executeLookupPipeline({
+    organization_id: ADV_ORG,
+  });
+  assert(pipelineLookup.success === true, 'lookup_pipeline: success');
+  assert(pipelineLookup.pipelines.length >= 1, 'lookup_pipeline: found pipelines');
+
+  console.log('\n--- Test 18: create_pipeline_stage ---');
+  const stageResult = await executeCreatePipelineStage({
+    pipeline_id: pipelineId,
+    name: 'Proposal',
+    probability: 60,
+    isClosed: false,
+    isWon: false,
+  });
+  assert(stageResult.success === true, 'create_pipeline_stage: success');
+  assert(stageResult.stage_id !== undefined, 'create_pipeline_stage: returns stage_id');
+  const stageId = stageResult.stage_id;
+
+  console.log('\n--- Test 19: create_deal ---');
+  const dealResult = await executeCreateDeal({
+    name: 'Big Deal',
+    pipeline_id: pipelineId,
+    stage_id: stageId,
+    value: 50000,
+    probability: 60,
+    organization_id: ADV_ORG,
+  });
+  assert(dealResult.success === true, 'create_deal: success');
+  assert(dealResult.deal_id !== undefined, 'create_deal: returns deal_id');
+  const dealId = dealResult.deal_id;
+
+  console.log('\n--- Test 20: lookup_deal ---');
+  const dealLookup = await executeLookupDeal({
+    deal_id: dealId,
+    organization_id: ADV_ORG,
+  });
+  assert(dealLookup.success === true, 'lookup_deal: success');
+  assert(dealLookup.found === true, 'lookup_deal: found');
+  assert(dealLookup.deal_id === dealId, 'lookup_deal: correct id');
+
+  console.log('\n--- Test 21: update_deal ---');
+  const dealUpdate = await executeUpdateDeal({
+    deal_id: dealId,
+    probability: 80,
+    organization_id: ADV_ORG,
+  });
+  assert(dealUpdate.success === true, 'update_deal: success');
+  assert(dealUpdate.probability === 80, 'update_deal: updated probability');
+
+  console.log('\n--- Test 22: create_activity ---');
+  const activityResult = await executeCreateActivity({
+    type: 'call',
+    subject: 'Follow up call',
+    description: 'Discussed pricing',
+    entity_type: 'deal',
+    entity_id: dealId,
+    organization_id: ADV_ORG,
+  });
+  assert(activityResult.success === true, 'create_activity: success');
+  assert(activityResult.activity_id !== undefined, 'create_activity: returns activity_id');
+
+  console.log('\n--- Test 23: lookup_activity ---');
+  const activityLookup = await executeLookupActivity({
+    entity_type: 'deal',
+    entity_id: dealId,
+    organization_id: ADV_ORG,
+  });
+  assert(activityLookup.success === true, 'lookup_activity: success');
+  assert(activityLookup.activities.length >= 1, 'lookup_activity: found activities');
+
+  console.log('\n--- Test 24: convert_lead ---');
+  const convertResult = await executeConvertLead({
+    lead_id: leadId,
+    organization_id: ADV_ORG,
+  });
+  assert(convertResult.success === true, 'convert_lead: success');
+  assert(convertResult.customer_id !== undefined, 'convert_lead: creates customer');
+  assert(convertResult.lead_id === leadId, 'convert_lead: correct lead');
+
+  // Cleanup advanced CRM test data
+  await prisma.lead.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.pipeline.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.activity.deleteMany({ where: { organizationId: ADV_ORG } });
+  await prisma.deal.deleteMany({ where: { organizationId: ADV_ORG } });
 
   console.log('\n=================================================');
   console.log(`📊 RESULTS: ${passed} passed, ${failed} failed`);

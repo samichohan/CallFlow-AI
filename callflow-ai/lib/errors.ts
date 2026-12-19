@@ -41,6 +41,15 @@ export enum ErrorCode {
   TENANT_ISOLATION_VIOLATION = "TENANT_ISOLATION_VIOLATION",
   CROSS_TENANT_ACCESS = "CROSS_TENANT_ACCESS",
 
+  // Finance
+  FINANCE_MODULE_NOT_ENTITLED = "FINANCE_MODULE_NOT_ENTITLED",
+  UNBALANCED_JOURNAL_ENTRY = "UNBALANCED_JOURNAL_ENTRY",
+  INVALID_ACCOUNT_TYPE = "INVALID_ACCOUNT_TYPE",
+  INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS",
+  INVOICE_NOT_FOUND = "INVOICE_NOT_FOUND",
+  BILL_NOT_FOUND = "BILL_NOT_FOUND",
+  ACCOUNT_NOT_FOUND = "ACCOUNT_NOT_FOUND",
+
   // Internal
   INTERNAL_ERROR = "INTERNAL_ERROR",
   DATABASE_ERROR = "DATABASE_ERROR",
@@ -248,6 +257,70 @@ export class VoiceProviderNotFoundError extends AppError {
         statusCode: 404,
         code: ErrorCode.VOICE_PROVIDER_NOT_FOUND,
         details: { providerId },
+      }
+    );
+  }
+}
+
+export class FinanceModuleNotEntitledError extends AppError {
+  constructor() {
+    super(
+      "Finance module is not entitled for your organization",
+      {
+        statusCode: 403,
+        code: ErrorCode.FINANCE_MODULE_NOT_ENTITLED,
+      }
+    );
+  }
+}
+
+export class UnbalancedJournalEntryError extends AppError {
+  constructor(debitCents: number, creditCents: number) {
+    super(
+      `Journal entry is unbalanced: debits (${debitCents}cents) ≠ credits (${creditCents}cents)`,
+      {
+        statusCode: 400,
+        code: ErrorCode.UNBALANCED_JOURNAL_ENTRY,
+        details: { debitCents, creditCents },
+      }
+    );
+  }
+}
+
+export class InvoiceNotFoundError extends AppError {
+  constructor(invoiceId?: string) {
+    super(
+      invoiceId ? `Invoice "${invoiceId}" not found` : "Invoice not found",
+      {
+        statusCode: 404,
+        code: ErrorCode.INVOICE_NOT_FOUND,
+        details: { invoiceId },
+      }
+    );
+  }
+}
+
+export class BillNotFoundError extends AppError {
+  constructor(billId?: string) {
+    super(
+      billId ? `Bill "${billId}" not found` : "Bill not found",
+      {
+        statusCode: 404,
+        code: ErrorCode.BILL_NOT_FOUND,
+        details: { billId },
+      }
+    );
+  }
+}
+
+export class AccountNotFoundError extends AppError {
+  constructor(accountId?: string) {
+    super(
+      accountId ? `Account "${accountId}" not found` : "Account not found",
+      {
+        statusCode: 404,
+        code: ErrorCode.ACCOUNT_NOT_FOUND,
+        details: { accountId },
       }
     );
   }

@@ -5,6 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, generateToken } from "@/lib/crypto";
 import { cookies } from "next/headers";
+import type { NextRequest } from "next/server";
 import {
   AppError,
   UnauthenticatedError,
@@ -21,6 +22,8 @@ export interface AdminUser {
   role: "admin" | "super_admin";
   name: string;
   isActive: boolean;
+  activeOrganizationId?: string | null;
+  sessionType?: "admin" | "user";
 }
 
 export interface SessionData {
@@ -122,11 +125,88 @@ export async function authenticateAdmin(
 }
 
 /**
- * Get current admin user from session cookie
+ * Authenticate either a public SaaS User (UserSession) or Platform Admin (AdminSession)
  */
-export async function getCurrentAdmin(): Promise<AdminUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+export async function authenticateAnyUser(
+  email: string,
+  password: string,
+  ipAddress?: string,
+  userAgent?: string
+): Promise<{ user: AdminUser; sessionToken: string } | null> {
+  const normalized = email.trim().toLowerCase();
+
+  // Check AdminUser first (for platform super_admin / legacy admins)
+  const adminAuth = await authenticateAdmin(normalized, password, ipAddress, userAgent);
+  if (adminAuth) {
+    return { user: adminAuth.adminUser, sessionToken: adminAuth.sessionToken };
+  }
+
+  // Check SaaS User account
+  const user = await prisma.user.findUnique({
+    where: { email: normalized },
+    include: {
+      memberships: {
+        where: { status: "active" },
+        include: { role: true },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
+  });
+
+  if (!user || !user.isActive) return null;
+  const isValid = await verifyPassword(password, user.passwordHash);
+  if (!isValid) return null;
+
+  const primaryMembership = user.memberships[0] || null;
+  const token = generateToken(32);
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000);
+
+  await prisma.userSession.create({
+    data: {
+      userId: user.id,
+      token,
+      activeOrganizationId: primaryMembership?.organizationId || null,
+      expiresAt,
+      ipAddress,
+      userAgent,
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  });
+
+  return {
+    user: {
+      id: user.id,
+      email: user.email,
+      role: "admin",
+      name: user.name,
+      isActive: user.isActive,
+      activeOrganizationId: primaryMembership?.organizationId || null,
+      sessionType: "user",
+    },
+    sessionToken: token,
+  };
+}
+
+/**
+ * Get current admin or SaaS user from session cookie
+ */
+export async function getCurrentAdmin(req?: NextRequest): Promise<AdminUser | null> {
+  let token: string | undefined;
+  if (req) {
+    token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  }
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    } catch {
+      return null;
+    }
+  }
 
   if (!token) return null;
 
@@ -135,32 +215,52 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
     include: { adminUser: true },
   });
 
-  if (!session || session.expiresAt < new Date()) {
-    // Session expired, clean up
-    if (session) {
-      await prisma.adminSession.delete({ where: { id: session.id } });
+  if (session) {
+    if (session.expiresAt < new Date()) {
+      await prisma.adminSession.delete({ where: { id: session.id } }).catch(() => {});
+      return null;
     }
-    return null;
+    if (!session.adminUser.isActive) return null;
+
+    return {
+      id: session.adminUser.id,
+      email: session.adminUser.email,
+      role: session.adminUser.role as "admin" | "super_admin",
+      name: session.adminUser.name,
+      isActive: session.adminUser.isActive,
+      activeOrganizationId: session.activeOrganizationId || null,
+      sessionType: "admin",
+    };
   }
 
-  if (!session.adminUser.isActive) {
+  const userSession = await prisma.userSession.findUnique({
+    where: { token },
+    include: { user: true },
+  });
+
+  if (!userSession) return null;
+  if (userSession.expiresAt < new Date()) {
+    await prisma.userSession.delete({ where: { id: userSession.id } }).catch(() => {});
     return null;
   }
+  if (!userSession.user.isActive) return null;
 
   return {
-    id: session.adminUser.id,
-    email: session.adminUser.email,
-    role: session.adminUser.role as "admin" | "super_admin",
-    name: session.adminUser.name,
-    isActive: session.adminUser.isActive,
+    id: userSession.user.id,
+    email: userSession.user.email,
+    role: "admin",
+    name: userSession.user.name,
+    isActive: userSession.user.isActive,
+    activeOrganizationId: userSession.activeOrganizationId || null,
+    sessionType: "user",
   };
 }
 
 /**
  * Require admin authentication - throws UnauthenticatedError if not authenticated
  */
-export async function requireAdmin(): Promise<AdminUser> {
-  const admin = await getCurrentAdmin();
+export async function requireAdmin(req?: NextRequest): Promise<AdminUser> {
+  const admin = await getCurrentAdmin(req);
   if (!admin) {
     throw new UnauthenticatedError();
   }
@@ -187,6 +287,7 @@ export async function logoutAdmin(): Promise<void> {
 
   if (token) {
     await prisma.adminSession.deleteMany({ where: { token } });
+    await prisma.userSession.deleteMany({ where: { token } });
   }
 
   cookieStore.delete(SESSION_COOKIE_NAME);

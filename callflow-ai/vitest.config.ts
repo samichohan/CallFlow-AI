@@ -6,8 +6,9 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    fileParallelism: false,
     include: ['src/test/**/*.test.{ts,tsx}'],
-    exclude: ['node_modules', '.next', 'out', 'build', 'dist', '.next'],
+    exclude: ['node_modules', '.next', 'out', 'build', 'dist'],
     environmentOptions: {
       jsdom: {
         url: 'http://localhost:3000',

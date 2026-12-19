@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useModuleAccess } from "@/context/ModuleContext";
 import {
@@ -20,36 +20,49 @@ import { LucideIcon } from "lucide-react";
 
 const MODULE_NAV: Record<string, { label: string; href: string; icon: ComponentType<{ className?: string }>; module: string }[]> = {
   crm: [
+    { label: "Overview", href: "/overview", icon: LayoutDashboard, module: "crm" },
     { label: "Customers", href: "/customers", icon: Users, module: "crm" },
     { label: "Leads", href: "/leads", icon: UserPlus, module: "crm" },
     { label: "Deals", href: "/deals", icon: Target, module: "crm" },
     { label: "Pipeline", href: "/pipeline", icon: GitBranch, module: "crm" },
     { label: "Orders", href: "/orders", icon: ShoppingCart, module: "crm" },
+    { label: "Tickets", href: "/tickets", icon: Ticket, module: "crm" },
+    { label: "Analytics", href: "/analytics", icon: BarChart3, module: "crm" },
   ],
   voice: [
     { label: "AI Calling Agent", href: "/agent", icon: PhoneIcon, module: "voice" },
     { label: "Call History", href: "/calls", icon: PhoneCall, module: "voice" },
-    { label: "Phone Numbers", href: "/phone-numbers", icon: PhoneIcon, module: "voice" },
+    { label: "Voice Providers", href: "/admin/voice", icon: ShieldCheck, module: "voice" },
+    { label: "Settings", href: "/settings", icon: Settings, module: "voice" },
   ],
   knowledge: [
     { label: "Knowledge Base", href: "/knowledge", icon: BookOpen, module: "knowledge" },
     { label: "Documents", href: "/documents", icon: FileText, module: "knowledge" },
   ],
   automation: [
-    { label: "Workflows", href: "/automation", icon: Zap, module: "automation" },
-    { label: "AI Agents", href: "/agents", icon: Bot, module: "automation" },
+    { label: "Workflows", href: "/workflows", icon: Zap, module: "automation" },
+    { label: "AI Agents", href: "/ai-agents", icon: Bot, module: "automation" },
   ],
   hcm: [
+    { label: "HCM Dashboard", href: "/hcm", icon: BarChart3, module: "hcm" },
     { label: "Employees", href: "/hcm/employees", icon: Users2, module: "hcm" },
+    { label: "Self-Service", href: "/hcm/self-service", icon: UserPlus, module: "hcm" },
     { label: "Departments", href: "/hcm/departments", icon: Building2, module: "hcm" },
+    { label: "Designations & Branches", href: "/hcm/organization", icon: Building, module: "hcm" },
+    { label: "Recruitment & ATS", href: "/hcm/recruitment", icon: Target, module: "hcm" },
     { label: "Attendance", href: "/hcm/attendance", icon: Clock, module: "hcm" },
     { label: "Leave", href: "/hcm/leave", icon: Calendar, module: "hcm" },
+    { label: "Payroll", href: "/hcm/payroll", icon: DollarSign, module: "hcm" },
+    { label: "Performance", href: "/hcm/performance", icon: Zap, module: "hcm" },
+    { label: "Documents", href: "/hcm/documents", icon: FileText, module: "hcm" },
   ],
   finance: [
-    { label: "Invoices", href: "/finance/invoices", icon: FileText, module: "finance" },
-    { label: "Expenses", href: "/finance/expenses", icon: CreditCard, module: "finance" },
-    { label: "Payments", href: "/finance/payments", icon: DollarSign, module: "finance" },
-    { label: "Reports", href: "/finance/reports", icon: BarChart3, module: "finance" },
+    { label: "Finance Dashboard", href: "/finance", icon: DollarSign, module: "finance" },
+    { label: "Accounting & GL", href: "/finance?tab=accounting", icon: BookOpen, module: "finance" },
+    { label: "AR & Invoices", href: "/finance?tab=ar", icon: FileText, module: "finance" },
+    { label: "AP & Vendors", href: "/finance?tab=ap", icon: ShoppingCart, module: "finance" },
+    { label: "Banking & Expenses", href: "/finance?tab=banking", icon: CreditCard, module: "finance" },
+    { label: "Tax & Reports", href: "/finance?tab=reports", icon: BarChart3, module: "finance" },
   ],
 };
 
@@ -60,8 +73,20 @@ export function Sidebar({ isOpen, onClose, currentModule }: {
 }) {
   const pathname = usePathname();
   const { hasModuleAccess, loading } = useModuleAccess();
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
-  const moduleConfig = MODULE_NAV[currentModule] || [];
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.isSuperAdmin) setIsSuperAdmin(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const moduleConfig = (MODULE_NAV[currentModule] || []).filter(
+    (item) => isSuperAdmin || item.href !== "/admin/voice"
+  );
 
   if (loading) {
     return (
@@ -98,20 +123,22 @@ export function Sidebar({ isOpen, onClose, currentModule }: {
             if (!hasAccess && moduleKey !== currentModule) return null;
             
             const active = currentModule === moduleKey;
+            const targetHref = items[0]?.href || "/overview";
             return (
-              <button
+              <Link
                 key={moduleKey}
-                onClick={() => {}} // Module switching handled by URL navigation
+                href={targetHref}
+                onClick={onClose}
                 className={cn(
-                  "flex items-center gap-3 w-full rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 w-full rounded-md px-3 py-2.5 text-sm font-medium transition-colors uppercase tracking-wide text-xs",
                   active
                     ? "bg-primary text-white"
                     : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 )}
               >
                 {items[0]?.icon && React.createElement(items[0].icon as React.ComponentType<{ className?: string }>, { className: "h-4 w-4 shrink-0" })}
-                {items[0]?.label.replace(/s$/, "")} {/* Singular module name */}
-              </button>
+                {moduleKey}
+              </Link>
             );
           })}
         </div>
@@ -141,6 +168,42 @@ export function Sidebar({ isOpen, onClose, currentModule }: {
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {/* Organization & Enterprise Administration */}
+        <div className="mt-6 space-y-1">
+          <p className="px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Enterprise
+          </p>
+          <ul className="space-y-1">
+            {[
+              { label: "Settings", href: "/settings", icon: Settings, superOnly: false },
+              { label: "Team & Roles", href: "/team", icon: Users, superOnly: false },
+              { label: "Billing & Plans", href: "/billing", icon: CreditCard, superOnly: false },
+              { label: "Integrations & API", href: "/integrations", icon: Cog, superOnly: false },
+              { label: "Platform Admin", href: "/admin/platform", icon: ShieldCheck, superOnly: true },
+            ]
+              .filter((item) => !item.superOnly || isSuperAdmin)
+              .map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => onClose()}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary text-white"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    )}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    {item.label}
                   </Link>
                 </li>
               );

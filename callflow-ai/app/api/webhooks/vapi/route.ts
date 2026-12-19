@@ -6,6 +6,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { executeTool } from "@/lib/tools";
 import { getVoiceProviderRegistry } from "@/lib/voice-providers/registry";
+import { VapiAdapter } from "@/lib/voice-providers/vapi-adapter";
+import { VoiceProviderDB } from "@/lib/voice-providers/db";
+import crypto from "crypto";
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a);
+  const bBuf = Buffer.from(b);
+  if (aBuf.length !== bBuf.length) return false;
+  return crypto.timingSafeEqual(aBuf, bBuf);
+}
+
+function verifyVapiSignature(rawBody: string, signature: string, secret: string): boolean {
+  const trimmed = signature.trim();
+  // Common formats: raw hex HMAC-SHA256, "sha256=<hex>", or plain shared secret.
+  const hmacHex = crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
+  const hmacBase64 = crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("base64");
+  const candidates = [hmacHex, `sha256=${hmacHex}`, hmacBase64];
+  if (candidates.some((c) => timingSafeEqual(c, trimmed))) return true;
+  // Constant-time compare for shared-secret style header if configured that way.
+  return timingSafeEqual(secret, trimmed);
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,9 +44,18 @@ export async function POST(req: NextRequest) {
     const call = message.call || {};
     const vapiCallId = call.id || message.callId || `call-${Date.now()}`;
 
-    // Get active provider from registry
-    const registry = getVoiceProviderRegistry();
-    const activeProvider = registry.getActiveProvider();
+    // Resolve active Vapi provider (DB-backed; registry may be empty in server runtime)
+    let activeProvider = getVoiceProviderRegistry().getActiveProvider();
+    if (!activeProvider) {
+      try {
+        const dbProvider = await VoiceProviderDB.getActiveProvider(true);
+        if (dbProvider && dbProvider.type === 'vapi') {
+          activeProvider = dbProvider;
+        }
+      } catch {
+        // DB unavailable (e.g., tests) — continue with registry-only provider
+      }
+    }
 
     // Verify this webhook is for the active provider
     if (activeProvider && activeProvider.type !== "vapi") {
@@ -34,19 +64,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, ignored: true, reason: "Wrong provider type" });
     }
 
-    // Audit log webhook event in background (non-fatal)
-    try {
-      await prisma.webhookEvent.create({
-        data: {
-          vapiCallId,
-          eventType: type || "unknown",
-          payload: rawBody.slice(0, 5000),
-          processed: true,
-          organizationId: activeProvider?.organizationId || "",
-        },
-      });
-    } catch (e) {
-      // non-fatal
+    // Signature verification (required when a secret is configured)
+    const signature = req.headers.get("x-vapi-signature") || req.headers.get("x-signature") || "";
+    const configuredSecret = process.env.VAPI_WEBHOOK_SECRET
+      || (activeProvider?.webhooks || []).find((w) => w.isActive && w.secret)?.secret
+      || "";
+    if (configuredSecret) {
+      if (!signature || !verifyVapiSignature(rawBody, signature, configuredSecret)) {
+        return NextResponse.json({ error: "Invalid Vapi webhook signature" }, { status: 401 });
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      // Fail closed in production if no secret is configured.
+      return NextResponse.json({ error: "Vapi webhook secret not configured" }, { status: 503 });
+    }
+
+    const organizationId = activeProvider?.organizationId || "";
+
+    // Audit log webhook event only when a valid organization context is resolved
+    if (organizationId) {
+      try {
+        await prisma.webhookEvent.create({
+          data: {
+            vapiCallId,
+            eventType: type || "unknown",
+            payload: rawBody.slice(0, 5000),
+            processed: true,
+            organizationId,
+          },
+        });
+      } catch {
+        // non-fatal
+      }
     }
 
     // ─────────────────────────────────────────────
@@ -67,12 +115,12 @@ export async function POST(req: NextRequest) {
           args = {};
         }
 
-        // Add organizationId from active provider if available
-        if (activeProvider && activeProvider.organizationId) {
-          args.organization_id = activeProvider.organizationId;
+        if (!organizationId) {
+          results.push({ toolCallId: tc.id, result: JSON.stringify({ error: "No active Vapi provider organization configured" }) });
+          continue;
         }
-
-        console.log(`[Vapi Webhook] Executing tool: ${name} with args:`, args);
+        args.organizationId = organizationId;
+        console.log(`[Vapi Webhook] Executing tool: ${name}`);
 
         const toolResult = await executeTool(name, args);
 
@@ -96,12 +144,11 @@ export async function POST(req: NextRequest) {
         try { args = JSON.parse(args); } catch {}
       }
 
-      // Add organizationId from active provider if available
-      if (activeProvider && activeProvider.organizationId) {
-        args.organization_id = activeProvider.organizationId;
+      if (!organizationId) {
+        return NextResponse.json({ error: "No active Vapi provider organization configured" }, { status: 503 });
       }
-
-      console.log(`[Vapi Webhook] Executing legacy function: ${name} with args:`, args);
+      args.organizationId = organizationId;
+      console.log(`[Vapi Webhook] Executing legacy function: ${name}`);
       const toolResult = await executeTool(name, args);
 
       return NextResponse.json({
@@ -120,12 +167,16 @@ export async function POST(req: NextRequest) {
       const recordingUrl = message.recordingUrl || callData.recordingUrl || null;
       const customerNumber = callData.customer?.number || message.customer?.number || null;
 
+      if (!organizationId) {
+        return NextResponse.json({ error: "No active Vapi provider organization configured" }, { status: 503 });
+      }
+
       let matchedCustomerId: string | null = null;
       if (customerNumber) {
         const cust = await prisma.customer.findUnique({
           where: {
             organizationId_phone: {
-              organizationId: activeProvider?.organizationId || "",
+              organizationId,
               phone: customerNumber,
             },
           },
@@ -134,7 +185,7 @@ export async function POST(req: NextRequest) {
       }
 
       await prisma.call.upsert({
-        where: { organizationId_vapiCallId: { organizationId: activeProvider?.organizationId || "", vapiCallId } },
+        where: { organizationId_vapiCallId: { organizationId, vapiCallId } },
         update: {
           status: "ended",
           duration: durationSeconds,
@@ -158,7 +209,7 @@ export async function POST(req: NextRequest) {
           outcome: "resolved",
           startedAt: new Date(Date.now() - durationSeconds * 1000),
           endedAt: new Date(),
-          organizationId: activeProvider?.organizationId || "",
+          organizationId,
         },
       });
 
@@ -184,15 +235,18 @@ export async function POST(req: NextRequest) {
     if (type === "status-update") {
       const status = message.status;
       if (vapiCallId && status) {
+        if (!organizationId) {
+          return NextResponse.json({ error: "No active Vapi provider organization configured" }, { status: 503 });
+        }
         await prisma.call.upsert({
-          where: { organizationId_vapiCallId: { organizationId: activeProvider?.organizationId || "", vapiCallId } },
+          where: { organizationId_vapiCallId: { organizationId, vapiCallId } },
           update: { status },
           create: {
             vapiCallId,
             status,
             callType: "inbound",
             startedAt: new Date(),
-            organizationId: activeProvider?.organizationId || "",
+            organizationId,
           },
         });
       }

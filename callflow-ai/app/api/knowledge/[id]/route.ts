@@ -1,14 +1,38 @@
 // app/api/knowledge/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentAdmin } from "@/lib/auth";
+import { resolveTenantContext } from "@/lib/tenant";
+import { enforceModuleAccess } from "@/lib/entitlements";
+
+export const dynamic = "force-dynamic";
+
+async function authorizeKnowledge(req: NextRequest) {
+  const admin = await getCurrentAdmin(req);
+  if (!admin) {
+    return { error: NextResponse.json({ error: "UNAUTHENTICATED", message: "Not authenticated" }, { status: 401 }) };
+  }
+  const tenantContext = await resolveTenantContext(admin.id);
+  if (!tenantContext.organizationId) {
+    return { error: NextResponse.json({ error: "FORBIDDEN", message: "No organization context" }, { status: 403 }) };
+  }
+  const entitlement = await enforceModuleAccess(tenantContext, "knowledge");
+  if (!entitlement.allowed) {
+    return { error: NextResponse.json({ error: "FORBIDDEN", message: entitlement.reason || "Knowledge module not enabled" }, { status: 403 }) };
+  }
+  return { organizationId: tenantContext.organizationId };
+}
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const item = await prisma.knowledgeBase.findUnique({
-      where: { id: params.id },
+    const auth = await authorizeKnowledge(req);
+    if (auth.error) return auth.error;
+
+    const item = await prisma.knowledgeBase.findFirst({
+      where: { id: params.id, organizationId: auth.organizationId },
     });
 
     if (!item) {
@@ -26,6 +50,16 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = await authorizeKnowledge(req);
+    if (auth.error) return auth.error;
+
+    const existing = await prisma.knowledgeBase.findFirst({
+      where: { id: params.id, organizationId: auth.organizationId },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    }
+
     const body = await req.json();
     const { title, content, category, tags, isActive } = body;
 
@@ -47,16 +81,23 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    await prisma.knowledgeBase.delete({
-      where: { id: params.id },
+    const auth = await authorizeKnowledge(req);
+    if (auth.error) return auth.error;
+
+    const existing = await prisma.knowledgeBase.findFirst({
+      where: { id: params.id, organizationId: auth.organizationId },
     });
-    return NextResponse.json({ message: "Knowledge base item deleted successfully" });
+    if (!existing) {
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    }
+
+    await prisma.knowledgeBase.delete({ where: { id: params.id } });
+    return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "Failed to delete item" }, { status: 500 });
   }
 }
-

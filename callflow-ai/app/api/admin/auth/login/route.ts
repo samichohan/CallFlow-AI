@@ -2,7 +2,8 @@
 // Admin login endpoint with validation and error handling
 
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateAdmin, setSessionCookie } from "@/lib/auth";
+import { authenticateAnyUser, setSessionCookie } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { z } from "zod";
 import { serializeError, isAppError, getStatusCode } from "@/lib/errors";
 
@@ -13,6 +14,15 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = checkRateLimit(`login:${ip}`, 20, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "RATE_LIMITED", message: `Too many login attempts. Retry in ${rl.retryAfterSeconds}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
 
     // Validate input
@@ -40,7 +50,7 @@ export async function POST(req: NextRequest) {
       "unknown";
     const userAgent = req.headers.get("user-agent") || "unknown";
 
-    const authResult = await authenticateAdmin(
+    const authResult = await authenticateAnyUser(
       email.trim().toLowerCase(),
       password,
       ipAddress,
@@ -62,7 +72,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      adminUser: authResult.adminUser,
+      adminUser: authResult.user,
     });
   } catch (error: any) {
     console.error("Admin login error:", error);

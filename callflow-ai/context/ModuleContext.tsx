@@ -26,16 +26,26 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const fetchModuleAccess = async () => {
     try {
       const res = await fetch("/api/core/modules");
+      if (res.status === 401) {
+        if (typeof window !== "undefined" && !window.location.pathname.startsWith("/admin/login")) {
+          window.location.href = `/admin/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
+        }
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
-        const access: ModuleAccess = {};
+        const access: ModuleAccess = { crm: true, voice: true };
         data.modules?.forEach((m: any) => {
-          access[m.key] = m.isEnabled;
+          access[m.key] = m.isCore ? true : Boolean(m.isEnabled);
         });
         setEnabledModules(access);
+      } else {
+        // Fallback for unauthenticated/local dev so core modules remain accessible
+        setEnabledModules({ crm: true, voice: true, knowledge: true });
       }
     } catch (error) {
       console.error("Failed to fetch module access:", error);
+      setEnabledModules({ crm: true, voice: true, knowledge: true });
     } finally {
       setLoading(false);
     }

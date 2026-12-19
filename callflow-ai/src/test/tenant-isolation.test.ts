@@ -27,19 +27,34 @@ const makeContext = (orgId: string, userId: string): TenantContext => ({
 });
 
 beforeAll(async () => {
-  // Clean up any existing test data
-  await prisma.customer.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-  await prisma.supportTicket.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-  await prisma.order.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-});
+    // Create test organizations first (required by FK constraints)
+    await prisma.organization.upsert({
+      where: { id: ORG_A },
+      update: {},
+      create: { id: ORG_A, name: 'Test Org A', slug: 'org-tenant-isolation-a', status: 'active' },
+    });
+    await prisma.organization.upsert({
+      where: { id: ORG_B },
+      update: {},
+      create: { id: ORG_B, name: 'Test Org B', slug: 'org-tenant-isolation-b', status: 'active' },
+    });
 
-afterAll(async () => {
-  // Clean up test data
-  await prisma.customer.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-  await prisma.supportTicket.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-  await prisma.order.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
-  await prisma.$disconnect();
-});
+    // Clean up any existing test data
+    await prisma.customer.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+    await prisma.supportTicket.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+    await prisma.order.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+  });
+
+  afterAll(async () => {
+    // Clean up test data
+    await prisma.customer.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+    await prisma.supportTicket.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+    await prisma.order.deleteMany({ where: { organizationId: { in: [ORG_A, ORG_B] } } });
+    // Clean up test organizations
+    await prisma.organization.delete({ where: { id: ORG_A } });
+    await prisma.organization.delete({ where: { id: ORG_B } });
+    await prisma.$disconnect();
+  });
 
 beforeEach(async () => {
   // Ensure clean state

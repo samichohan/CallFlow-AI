@@ -1,6 +1,19 @@
 // Auth & Permissions Tests
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+
+const mockCookieSet = vi.fn();
+const mockCookieDelete = vi.fn();
+const mockCookieGet = vi.fn();
+
+vi.mock('next/headers', () => ({
+  cookies: () => ({
+    set: mockCookieSet,
+    delete: mockCookieDelete,
+    get: mockCookieGet,
+  }),
+}));
+
 import { 
   authenticateAdmin,
   getCurrentAdmin,
@@ -106,10 +119,20 @@ describe('Admin Authentication', () => {
 
 describe('Session Management', () => {
   it('should create session cookie', () => {
-    // This tests the cookie setting function
+    mockCookieSet.mockClear();
+    mockCookieDelete.mockClear();
     setSessionCookie('test-token-123');
-    // Can't easily test cookie in vitest without mocking, but function runs without error
+    expect(mockCookieSet).toHaveBeenCalledWith(
+      'callflow_admin_session',
+      'test-token-123',
+      expect.objectContaining({
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+      })
+    );
     clearSessionCookie();
+    expect(mockCookieDelete).toHaveBeenCalledWith('callflow_admin_session');
   });
 
   it('should track session in database', async () => {
